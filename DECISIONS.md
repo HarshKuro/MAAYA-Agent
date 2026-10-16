@@ -46,3 +46,10 @@ Format:
 - Date: kit creation   - Phase: all   - Status: accepted
 - Decision: `PROGRESS.md` + `scripts/phase-status.mjs` + git tags `phase-N-complete` define completion. See master context.
 - Why: every session starts with no memory; the repo must say what is done.
+
+## D-007 — Host PostgreSQL port 5434 selected due to 5433 conflict
+- Date: 2026-10-16   - Phase: 0   - Status: accepted
+- Decision: compose Postgres binds to host port `5434` (via `.env` `POSTGRES_PORT=5434`) because host port `5433` is already allocated to an existing local container (`yacht-platform-postgres-1`).
+- Why: avoids port collision and preserves existing services without disruption.
+- Alternatives considered: killing existing container on 5433 (rejected to prevent data loss/disruption on user system).
+
