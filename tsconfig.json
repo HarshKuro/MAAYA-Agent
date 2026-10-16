@@ -9,16 +9,7 @@
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "baseUrl": ".",
-    "paths": {
-      "@maaya/*": [
-        "packages/*/src/index.ts"
-      ],
-      "@maaya/cli": [
-        "apps/cli/src/index.ts"
-      ]
-    }
+    "forceConsistentCasingInFileNames": true
   },
   "exclude": [
     "node_modules",

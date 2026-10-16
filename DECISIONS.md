@@ -53,3 +53,10 @@ Format:
 - Why: avoids port collision and preserves existing services without disruption.
 - Alternatives considered: killing existing container on 5433 (rejected to prevent data loss/disruption on user system).
 
+## D-008 — Composable stage architecture with short-circuit router
+- Date: 2026-10-16   - Phase: 1   - Status: accepted
+- Decision: Core runtime uses a pipeline context carrying mode and executed stage logs. Simple requests bypass planning and critic stages via the RouterStage heuristic, and streaming yields token chunks asynchronously.
+- Why: satisfies fast-path TTFT requirements for simple conversational requests while allowing complex requests to trigger the full reasoning/critic pipeline.
+- Alternatives considered: single monolithic handler function (rejected to enable unit-testing individual stages).
+
+

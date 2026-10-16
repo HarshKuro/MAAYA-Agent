@@ -9,8 +9,8 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -b",
-    "dev": "node --loader ts-node/esm apps/cli/src/index.ts",
+    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/agent/tsconfig.json && tsc -p apps/cli/tsconfig.json",
+    "dev": "node apps/cli/dist/index.js",
     "test": "node --test tests/**/*.test.js tests/**/*.test.mjs",
     "lint": "node scripts/lint.mjs",
     "typecheck": "tsc --noEmit",

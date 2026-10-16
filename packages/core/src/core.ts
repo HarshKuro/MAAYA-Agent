@@ -1,0 +1,155 @@
+import { EventEmitter } from 'node:events';
+import { Mode, ModeRegistry } from './mode.js';
+import { normalizeInput } from './message.js';
+import { Session, SessionManager } from './session.js';
+import {
+  PipelineContext,
+  ModelProvider,
+  DefaultModelProvider,
+  InputNormalizationStage,
+  RouterStage,
+  MemoryRetrievalStage,
+  ContextBuilderStage,
+  PlanStage,
+  ToolSelectionStage,
+  PermissionCheckStage,
+  ToolExecutionStage,
+  CriticStage,
+  MemoryUpdateStage,
+} from './pipeline.js';
+
+export interface MaayaCoreOptions {
+  modelProvider?: ModelProvider;
+  modeRegistry?: ModeRegistry;
+  sessionManager?: SessionManager;
+}
+
+export class MaayaCore extends EventEmitter {
+  readonly modeRegistry: ModeRegistry;
+  readonly sessionManager: SessionManager;
+  modelProvider: ModelProvider;
+
+  // Stages
+  readonly inputNormalizationStage = new InputNormalizationStage();
+  readonly routerStage = new RouterStage();
+  readonly memoryRetrievalStage = new MemoryRetrievalStage();
+  readonly contextBuilderStage = new ContextBuilderStage();
+  readonly planStage = new PlanStage();
+  readonly toolSelectionStage = new ToolSelectionStage();
+  readonly permissionCheckStage = new PermissionCheckStage();
+  readonly toolExecutionStage = new ToolExecutionStage();
+  readonly criticStage = new CriticStage();
+  readonly memoryUpdateStage = new MemoryUpdateStage();
+
+  constructor(options: MaayaCoreOptions = {}) {
+    super();
+    this.modeRegistry = options.modeRegistry || new ModeRegistry();
+    this.sessionManager = options.sessionManager || new SessionManager();
+    this.modelProvider = options.modelProvider || new DefaultModelProvider();
+
+    // Bubble session mode events
+    this.sessionManager.on('modeChanged', (event) => {
+      this.emit('modeChanged', event);
+    });
+  }
+
+  createSession(mode: Mode = 'work', id?: string): Session {
+    return this.sessionManager.createSession(mode, id);
+  }
+
+  getSession(sessionId: string): Session | undefined {
+    return this.sessionManager.getSession(sessionId);
+  }
+
+  setMode(sessionId: string, mode: Mode): Session {
+    // Validate mode exists in registry
+    this.modeRegistry.get(mode);
+    return this.sessionManager.setMode(sessionId, mode);
+  }
+
+  async runPipeline(rawInput: string, sessionId?: string, requestedMode?: Mode): Promise<{ context: PipelineContext; prompt: string }> {
+    const session = sessionId
+      ? this.sessionManager.getOrCreateSession(sessionId, requestedMode || 'work')
+      : this.createSession(requestedMode || 'work');
+
+    const effectiveMode = requestedMode || session.mode;
+    const modeConfig = this.modeRegistry.get(effectiveMode);
+    const normalizedMessage = normalizeInput(rawInput, effectiveMode, session.id);
+
+    // Initial pipeline context carrying mode
+    const context: PipelineContext = {
+      message: normalizedMessage,
+      mode: effectiveMode,
+      modeConfig,
+      sessionId: session.id,
+      isSimple: false,
+      retrievedMemory: [],
+      builtContext: '',
+      executedStages: [],
+    };
+
+    // Stage 1: Input Normalization
+    await this.inputNormalizationStage.execute(context);
+
+    // Stage 2: Intent / Complexity Router
+    const isSimple = await this.routerStage.execute(context);
+
+    // Stage 3 & 4: Memory Retrieval & Context Building
+    await this.memoryRetrievalStage.execute(context);
+    await this.contextBuilderStage.execute(context);
+
+    // If complex request: execute full pipeline stages
+    if (!isSimple) {
+      await this.planStage.execute(context);
+      await this.toolSelectionStage.execute(context);
+      await this.permissionCheckStage.execute(context);
+      await this.toolExecutionStage.execute(context);
+      await this.criticStage.execute(context);
+    }
+
+    // Stage: Memory Update (async / background)
+    await this.memoryUpdateStage.execute(context);
+
+    // Store in session history
+    this.sessionManager.addMessage(session.id, {
+      role: 'user',
+      content: rawInput,
+      timestamp: new Date(),
+      mode: effectiveMode,
+    });
+
+    const prompt = context.builtContext;
+    return { context, prompt };
+  }
+
+  async handleMessage(rawInput: string, sessionId?: string, requestedMode?: Mode): Promise<{ response: string; context: PipelineContext }> {
+    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode);
+    const response = await this.modelProvider.generateText(prompt, context);
+
+    this.sessionManager.addMessage(context.sessionId, {
+      role: 'assistant',
+      content: response,
+      timestamp: new Date(),
+      mode: context.mode,
+    });
+
+    return { response, context };
+  }
+
+  async *handleMessageStream(rawInput: string, sessionId?: string, requestedMode?: Mode): AsyncIterable<string> {
+    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode);
+
+    let fullResponse = '';
+    for await (const chunk of this.modelProvider.streamText(prompt, context)) {
+      fullResponse += chunk;
+      yield chunk;
+    }
+
+    this.sessionManager.addMessage(context.sessionId, {
+      role: 'assistant',
+      content: fullResponse,
+      timestamp: new Date(),
+      mode: context.mode,
+    });
+  }
+}
