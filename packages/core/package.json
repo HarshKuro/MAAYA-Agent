@@ -1,0 +1,11 @@
+{
+  "name": "@maaya/core",
+  "version": "0.1.0",
+  "description": "MAAYA Core runtime and pipeline coordinator",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  }
+}
