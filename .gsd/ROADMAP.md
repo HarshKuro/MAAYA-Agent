@@ -42,10 +42,11 @@ updated: 2026-10-16T14:40:00Z
 ---
 
 ### Phase 1: Core Runtime & Agent Lifecycle Skeleton
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Implement core agent lifecycle, pipeline stages, short-circuit routing, and mode context.
 **Prompt:** `prompts/phase-01-core-runtime.md`
 **Depends on:** Phase 0
+
 
 ---
 

@@ -7,21 +7,22 @@ updated: 2026-10-16T14:40:00Z
 ## Current Position
 
 **Milestone:** MVP
-**Phase:** 0 - Foundation, Architecture & Docker
+**Phase:** 1 - Core Runtime & Agent Lifecycle Skeleton
 **Status:** complete
 **Plan:** Complete
 
 ## Last Action
 
-- Phase 0 completed and verified.
-- Docker PostgreSQL 16 + pgvector container operational on port 5434.
-- Monorepo packages, documentation stubs, and smoke tests verified.
+- Phase 1 completed and verified.
+- Core runtime pipeline implemented with short-circuit router, modes, session management, and streaming CLI.
+- 11/11 tests passing, typecheck and lint clean.
 
 ## Next Steps
 
-1. Start Phase 1 (Core Runtime & Agent Lifecycle Skeleton).
-2. Implement core pipeline stages and mode switching in `packages/core`.
-3. Wire streaming terminal output in `apps/cli`.
+1. Start Phase 2 (Model Provider Abstraction).
+2. Implement model adapters for Ollama and OpenRouter in `packages/models`.
+3. Add token usage recording and pricing engine.
+
 
 
 ## Active Decisions
