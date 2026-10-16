@@ -1,0 +1,37 @@
+# MAAYA infrastructure only. The MAAYA CLI runs on the host (it needs real filesystem,
+# terminal and microphone access). Credentials come from .env (never committed).
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: maaya-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-maaya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-maaya}
+    ports:
+      # Bound to localhost only. Default host port 5433 avoids clashing with a local PostgreSQL on 5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - maaya-pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-maaya} -d ${POSTGRES_DB:-maaya}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Optional local models: docker compose --profile local-models up -d
+  ollama:
+    image: ollama/ollama:latest
+    container_name: maaya-ollama
+    profiles: ["local-models"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - maaya-ollama:/root/.ollama
+
+volumes:
+  maaya-pgdata:
+  maaya-ollama:

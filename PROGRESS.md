@@ -1,0 +1,398 @@
+# MAAYA — Build Progress
+
+**This file is the single source of truth for what is done.** Do not edit the status table by hand —
+use `node scripts/phase-status.mjs` (`--start`, `--finish`, `--tag`). Tick a checkbox only after verifying the
+item, and write the evidence on the same line.
+
+Status values: `NOT_STARTED`, `IN_PROGRESS`, `COMPLETE`.
+A phase is complete only if its row says COMPLETE, **every** checkbox below is ticked, and the git tag
+`phase-N-complete` exists. Check with `node scripts/phase-status.mjs --require N`.
+
+| Phase | Name | Status | Date | Reference |
+|-------|------|--------|------|-----------|
+| 0 | Foundation & Docker | NOT_STARTED | — | — |
+| 1 | Core runtime | NOT_STARTED | — | — |
+| 2 | Model providers | NOT_STARTED | — | — |
+| 3 | Persistent memory | NOT_STARTED | — | — |
+| 4 | Hybrid RAG | NOT_STARTED | — | — |
+| 5 | Reasoning & opposition | NOT_STARTED | — | — |
+| 6 | Business OS | NOT_STARTED | — | — |
+| 7 | Tools & permissions | NOT_STARTED | — | — |
+| 8 | Modes, capture, review, Obsidian, study | NOT_STARTED | — | — |
+| 9 | CLI experience | NOT_STARTED | — | — |
+| 10 | Voice | NOT_STARTED | — | — |
+| 11 | Proactive intelligence | NOT_STARTED | — | — |
+| 12 | Backup, export, costs, integrations | NOT_STARTED | — | — |
+| 13 | Testing & evaluation | NOT_STARTED | — | — |
+| 14 | Launch prep | NOT_STARTED | — | — |
+
+---
+
+## Phase 0 — Foundation, Architecture & Docker
+
+Prompt: `prompts/phase-00-foundation.md`
+
+### Definition of Done
+
+- [ ] Repo builds and installs cleanly on the inspected environment.
+- [ ] `docs/` contains the stubs listed above, no lies about what's implemented.
+- [ ] Architecture proposal is committed and legible to a new contributor.
+- [ ] `docker compose up -d` starts PostgreSQL healthy and the `vector` extension is present (paste the query result as evidence)
+- [ ] `.env` exists locally, is gitignored, and `git grep` finds no password or key anywhere in tracked files
+- [ ] npm scripts `db:up`, `db:down`, `db:logs`, `db:psql`, `db:reset` exist and `db:up`/`db:psql` were run successfully
+- [ ] The same app connection works through both routes by changing only `DATABASE_URL` (or the local route is documented if Docker is unavailable)
+- [ ] Git repo initialised; first commit is the untouched kit; work is on branch `phase/0-foundation`
+- [ ] The architecture proposal covers modes/domains, capture inbox, review/corrections, Obsidian export, backup/export, cost tracking, local-only profile, integrations and migration rollback
+- [ ] A test runner is wired and at least one smoke test passes (`npm test`)
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 1 — Core Runtime & Agent Lifecycle Skeleton
+
+Prompt: `prompts/phase-01-core-runtime.md`
+
+### Definition of Done
+
+- [ ] `maaya chat` and `maaya ask` work end-to-end against a single hard-coded/test model call, streaming output to the terminal.
+- [ ] Pipeline stages are visible, separately testable units, not one monolithic function.
+- [ ] Simple-request short-circuit is demonstrable (skips planning/critic stages).
+- [ ] Session and pipeline context carry `mode`; a test proves the mode reaches every stage
+- [ ] Switching mode mid-session works through `Core.setMode` and is covered by a test
+- [ ] `ModeConfig` registry exists with the three default modes and is data-driven
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 2 — Model Provider Abstraction
+
+Prompt: `prompts/phase-02-model-provider.md`
+
+### Definition of Done
+
+- [ ] Switching the configured provider (e.g. Ollama → OpenRouter) requires only a config change, no code change.
+- [ ] `maaya chat`/`maaya ask` work against at least two different adapters in testing.
+- [ ] Streaming and embedding both function through the abstraction.
+- [ ] `UsageRecord` is produced for chat and embedding calls through a `UsageRecorder` interface (test shows token counts, latency, provider and mode recorded)
+- [ ] Pricing is read from user-editable config; an unknown model yields `null` cost (test)
+- [ ] Local-only profile blocks cloud providers with a clear error (test)
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 3 — Persistent Memory
+
+Prompt: `prompts/phase-03-persistent-memory.md`
+
+### Definition of Done
+
+- [ ] A fact stated in conversation (e.g. "I prefer PostgreSQL for transactional applications") is stored, retrievable via `maaya memory search`, and influences a later relevant response.
+- [ ] `maaya memory inspect <id>` gives a complete, honest provenance answer.
+- [ ] `maaya memory export` produces a portable file the user could take elsewhere.
+- [ ] Memories carry `domain` (`work|personal|study|global`), set from the session mode, with an index and filter support (test)
+- [ ] Personal-mode write policy is enforced: casual chatter is not stored, explicit "remember" is (test)
+- [ ] Correction flow works: updates the memory, writes a correction event, lowers same-source confidence, never deletes silently (test)
+- [ ] Every migration has a working `down`; migrate → rollback → migrate was run successfully on the Docker database
+- [ ] `usage_records` table exists and the PostgreSQL `UsageRecorder` persists records (test)
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 4 — Hybrid RAG
+
+Prompt: `prompts/phase-04-hybrid-rag.md`
+
+### Definition of Done
+
+- [ ] Asking about a previously ingested document or a previously stored memory retrieves the right context via the hybrid ranker, not a full-table scan.
+- [ ] Retrieval respects a context budget and never exceeds it.
+- [ ] Structured, semantic, conversation, and knowledge-base sources are each independently queryable and jointly rankable.
+- [ ] Retrieval filters by domain with default `[mode, global]`; cross-mode reads need an explicit flag and are marked in result metadata
+- [ ] Leakage tests pass: seeded `work` data never appears in a `personal` or `study` retrieval and vice versa
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 5 — Agent Reasoning, MAAYA Insight & Opposition
+
+Prompt: `prompts/phase-05-agent-reasoning.md`
+
+### Definition of Done
+
+- [ ] The "start another project" scenario (3 active projects, 2 overdue follow-ups, pending receivables → MAAYA pushes back with real numbers) works end-to-end.
+- [ ] A simple factual question does not trigger opposition or an unnecessary critic pass.
+- [ ] MAAYA Insight only appears when grounded in retrieved evidence, and the evidence is traceable.
+- [ ] Opposition/Insight are controlled by `ModeConfig`; per-mode tests show work = on, personal = off, study = tutor check
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 6 — Business Operating System
+
+Prompt: `prompts/phase-06-business-context.md`
+
+### Definition of Done
+
+- [ ] The Rahul/APK-style extraction example works end-to-end, including the confirmation step for ambiguous amounts.
+- [ ] "What was Client X's last requirement?" is answerable from stored context.
+- [ ] Overdue receivables and blocking tasks are queryable and correctly feed Phase 5's reasoning/insight.
+- [ ] All business entities are `work`-domain and not retrievable from `personal`/`study` sessions (test)
+- [ ] Status-change history is recorded with timestamps for commitments, receivables, tasks and projects (test)
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 7 — Tools & Permissions
+
+Prompt: `prompts/phase-07-tools-permissions.md`
+
+### Definition of Done
+
+- [ ] A request that requires `filesystem.write` pauses for confirmation before writing.
+- [ ] A request that only needs `filesystem.read`/`git.status` completes without interrupting the user.
+- [ ] Every tool call, approved or denied, has a corresponding audit record.
+- [ ] Mode-aware permission defaults implemented and tested (personal denies business tools; study denies terminal execution)
+- [ ] Audit log entries include the active mode
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 8 — Modes, Capture, Memory Review, Obsidian & Study
+
+Prompt: `prompts/phase-08-modes-capture-obsidian-study.md`
+
+### Definition of Done
+
+- [ ] `maaya mode` shows/sets the default mode and a per-session override works; each mode applies its `ModeConfig` (tone, opposition/insight, write policy, tool groups)
+- [ ] Work mode produces a business briefing from Phase 6 data and says so plainly when data is missing; personal mode never reads business data
+- [ ] Study mode: `study <subject>`, explanation with fact + example (+ misconception), citations or an "unverified" label, `quiz`, `review` (spaced repetition reschedules), `progress` all work (tests)
+- [ ] `maaya note` returns without a model call, stores to `inbox_items`, and works in every mode (test)
+- [ ] Offline queue: with the database stopped, `maaya note` still succeeds, and the note appears exactly once after the database returns (test)
+- [ ] `maaya inbox` triage requires user confirmation before filing; filed items are linked to the created entity; discard never hard-deletes (test)
+- [ ] `maaya review` digest lists changed memories with confidence/source flags; confirm, edit, correct and forget all work (test)
+- [ ] `maaya obsidian sync` writes only inside `<vault>/MAAYA/`, with frontmatter and wikilinks; second sync changes nothing; excluded types are never written (tests)
+- [ ] Vault drift is detected and reported, not silently overwritten; enabling the sync went through the permission engine and the audit log (test)
+- [ ] Cross-mode leakage tests from Phases 3–4 still pass with the new mode behaviour
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 9 — CLI Product Experience
+
+Prompt: `prompts/phase-09-cli-ux.md`
+
+### Definition of Done
+
+- [ ] `maaya today` produces a genuinely prioritized, evidence-backed briefing, not a generic task dump.
+- [ ] All listed commands run without crashing and follow one consistent visual language.
+- [ ] A new user can navigate the CLI without a manual, based on clarity of the interface alone.
+- [ ] Current mode is visible in the prompt and `maaya status`; `/mode` switches mode inside chat
+- [ ] All v2 commands are registered; Phase-12 commands print a clear placeholder message
+- [ ] `maaya today` behaves differently per mode (test or recorded manual run)
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 10 — Voice
+
+Prompt: `prompts/phase-10-voice.md`
+
+### Definition of Done
+
+- [ ] A full "what should I focus on today" → prioritized voice briefing → spoken correction → updated commitment loop works end-to-end.
+- [ ] A destructive voice command still requires explicit confirmation.
+- [ ] Switching from text to voice mid-conversation preserves context.
+- [ ] Spoken mode switching works and is confirmed aloud
+- [ ] Voice note capture reuses the Phase 8 inbox path (test shows one shared code path)
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 11 — Proactive Intelligence
+
+Prompt: `prompts/phase-11-proactive-intelligence.md`
+
+### Definition of Done
+
+- [ ] With monitoring enabled, an intentionally-created scenario (e.g. a commitment made overdue by manipulating its due date in test data) produces exactly one explainable notification, not a flood.
+- [ ] Disabling a monitoring category stops those notifications without affecting others.
+- [ ] Every notification is traceable to specific evidence via the audit log.
+- [ ] Proactive monitoring is limited to `work` by default; other modes need explicit opt-in (test)
+- [ ] Weekly digest reminder is opt-in and obeys rate limits and cooldowns (test)
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 12 — Operations: Backup, Export, Costs & Read-only Integrations
+
+Prompt: `prompts/phase-12-operations-integrations.md`
+
+### Definition of Done
+
+- [ ] `maaya backup` produces a dump plus manifest (migration version, row counts, SHA-256); works through both the Docker and local-PostgreSQL routes (or the unavailable route is documented)
+- [ ] `maaya restore` verifies checksum/manifest, takes a safety backup, requires explicit confirmation, supports restoring into a fresh database
+- [ ] Round-trip test passes: backup → restore into a fresh database → row counts and checksums match the manifest
+- [ ] `maaya export all` writes the portable bundle with `SCHEMA.md`; secrets are redacted (test)
+- [ ] `maaya costs` reports by provider/model/mode/day, marks estimated counts, shows "price unknown" instead of guessing (test)
+- [ ] Opt-in budget alert fires at the configured limit and is rate-limited (test)
+- [ ] Calendar and email integrations are read-only, minimal-scope, permission-gated (ASK on first use, audited), with tokens kept out of repo/logs/memory/vault
+- [ ] Work-mode `maaya today` includes calendar/email when connected; unavailable in `local-only` profile with a clear message
+- [ ] `maaya review week|month` summarises from recorded history and says so when data is missing (test)
+- [ ] Degraded mode: with PostgreSQL stopped the CLI still starts, explains what is broken, and `maaya note` still works via the offline queue
+- [ ] `maaya db rollback` tested for every migration (up → down → up)
+- [ ] Phase 9 placeholder commands replaced with real implementations; `docs/operations.md` written
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 13 — Testing & Evaluation
+
+Prompt: `prompts/phase-13-testing-evaluation.md`
+
+### Definition of Done
+
+- [ ] All four required scenarios pass and are part of the repeatable suite.
+- [ ] Running the test suite and the evaluation suite each produce a single clear report.
+- [ ] A deliberately introduced regression (e.g. disabling contradiction detection) is caught by the suite.
+- [ ] All v2 scenarios above exist with fixtures and scoring, and run in one command
+- [ ] Mode leakage evaluation reports exactly 0 leaks
+- [ ] Backup/restore round-trip and migration up/down tests pass
+- [ ] Local-only profile test proves zero cloud calls
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._
+
+---
+
+## Phase 14 — Open-Source Launch Preparation
+
+Prompt: `prompts/phase-14-open-source-launch.md`
+
+### Definition of Done
+
+- [ ] A fresh clone → `maaya setup` → `maaya` works with no manual file editing, on at least one of Windows/Linux/macOS as tested in Phase 0's environment inspection.
+- [ ] `maaya doctor` correctly diagnoses at least one deliberately broken configuration.
+- [ ] Docs, README, CONTRIBUTING, and SECURITY are launch-ready and accurate.
+- [ ] A trivial example plugin can be added and loaded without touching Core.
+- [ ] `maaya setup` configures mode, vault path, backup dir, budget alerts and local-only profile
+- [ ] `maaya doctor` v2 checks are implemented and diagnose at least two deliberately broken configurations without printing secrets
+- [ ] Docs for all v2 features exist and match the codebase
+- [ ] Launch checklist matches the master-context MVP scope and lists the web dashboard as deferred
+- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
+- [ ] Typecheck and lint are clean
+- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
+- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
+- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+
+### Evidence & End-of-Phase Report
+
+_Not started._

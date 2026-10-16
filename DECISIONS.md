@@ -1,0 +1,48 @@
+# MAAYA — Decision Log
+
+Append-only. Every non-obvious decision gets an entry: what was decided, why, alternatives rejected, and the phase.
+Agents must read this file at the start of every session and must not silently reverse a recorded decision —
+to change one, add a new entry that supersedes it.
+
+Format:
+
+```
+## D-NNN — Title
+- Date: YYYY-MM-DD   - Phase: N   - Status: accepted | superseded by D-NNN
+- Decision: ...
+- Why: ...
+- Alternatives considered: ...
+```
+
+---
+
+## D-001 — Docker for infrastructure only
+- Date: kit creation   - Phase: 0   - Status: accepted
+- Decision: PostgreSQL 16 + pgvector (and optionally Ollama) run in Docker via `docker-compose.yml`. The MAAYA CLI runs on the host.
+- Why: reproducible setup for contributors; the filesystem tool, terminal tool and microphone need real host access.
+- Alternatives considered: fully containerised app (breaks host tools/audio); local-only PostgreSQL (still supported through `DATABASE_URL`).
+
+## D-002 — Database port and credentials
+- Date: kit creation   - Phase: 0   - Status: accepted
+- Decision: compose Postgres binds to `127.0.0.1:${POSTGRES_PORT:-5433}`; credentials only in `.env`. A locally installed PostgreSQL on 5432 can be used instead by changing only `DATABASE_URL`.
+- Why: avoid clashing with an existing local PostgreSQL; never commit secrets.
+
+## D-003 — Three modes: work, personal, study
+- Date: kit creation   - Phase: 1, 8   - Status: accepted
+- Decision: sessions carry a mode. Memories carry a domain (`work | personal | study | global`). Retrieval is mode-scoped by default; crossing modes requires an explicit, visible flag.
+- Why: work data must never leak into personal chat; each mode has different personality, features and permissions.
+
+## D-004 — Obsidian integration is a one-way export
+- Date: kit creation   - Phase: 8   - Status: accepted
+- Decision: PostgreSQL stays the source of truth. MAAYA writes markdown into `<vault>/MAAYA/` only. Edits made inside the vault are not synced back (drift is detected and reported).
+- Why: avoids two-way conflict resolution; keeps memory correctness in one place.
+
+## D-005 — No web dashboard
+- Date: kit creation   - Phase: n/a   - Status: accepted
+- Decision: the CLI (plus voice) is the product. A web dashboard is explicitly out of scope and is not to be built.
+- Why: native-first principle from the master context; scope control.
+
+## D-006 — Phase completion is verified, not assumed
+- Date: kit creation   - Phase: all   - Status: accepted
+- Decision: `PROGRESS.md` + `scripts/phase-status.mjs` + git tags `phase-N-complete` define completion. See master context.
+- Why: every session starts with no memory; the repo must say what is done.
