@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/models/tsconfig.json && tsc -p packages/agent/tsconfig.json && tsc -p apps/cli/tsconfig.json",
+    "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/models/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/agent/tsconfig.json && tsc -p apps/cli/tsconfig.json",
     "dev": "node apps/cli/dist/index.js",
     "test": "node --test tests/**/*.test.js tests/**/*.test.mjs",
     "lint": "node scripts/lint.mjs",
@@ -19,7 +19,10 @@
     "db:logs": "docker compose logs -f postgres",
     "db:psql": "docker exec -it maaya-postgres psql -U maaya -d maaya",
     "db:reset": "node scripts/db-reset.mjs",
-    "db:check": "node scripts/check-db.mjs"
+    "db:check": "node scripts/check-db.mjs",
+    "db:migrate": "node packages/memory/dist/db/cli.js up",
+    "db:rollback": "node packages/memory/dist/db/cli.js down",
+    "db:status": "node packages/memory/dist/db/cli.js status"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
