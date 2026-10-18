@@ -13,7 +13,7 @@ updated: 2026-10-16T14:40:00Z
 
 - [ ] Functional host CLI with agent lifecycle and short-circuit routing
 - [x] Multi-provider LLM abstraction (Ollama & cloud) with token and cost tracking
-- [ ] PostgreSQL 16 + pgvector persistent memory with domain scoping
+- [x] PostgreSQL 16 + pgvector persistent memory with domain scoping
 - [ ] Hybrid vector + BM25 RAG with reciprocal rank fusion
 - [ ] Agent reasoning pipeline, MAAYA Insight, and decision opposition
 - [ ] Business OS (CRM, tasks, commitments, receivables)
@@ -59,7 +59,7 @@ updated: 2026-10-16T14:40:00Z
 ---
 
 ### Phase 3: Persistent Memory
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Implement database schema, domain-scoped storage, contradiction detection, and asynchronous memory extraction.
 **Prompt:** `prompts/phase-03-persistent-memory.md`
 **Depends on:** Phase 2

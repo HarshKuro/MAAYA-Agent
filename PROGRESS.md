@@ -13,7 +13,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 0 | Foundation & Docker | COMPLETE | 2026-10-16 | tag: phase-0-complete |
 | 1 | Core runtime | COMPLETE | 2026-10-16 | tag: phase-1-complete |
 | 2 | Model providers | COMPLETE | 2026-10-18 | tag: phase-2-complete |
-| 3 | Persistent memory | NOT_STARTED | — | — |
+| 3 | Persistent memory | COMPLETE | 2026-10-18 | tag: phase-3-complete |
 | 4 | Hybrid RAG | NOT_STARTED | — | — |
 | 5 | Reasoning & opposition | NOT_STARTED | — | — |
 | 6 | Business OS | NOT_STARTED | — | — |
@@ -206,23 +206,65 @@ Prompt: `prompts/phase-03-persistent-memory.md`
 
 ### Definition of Done
 
-- [ ] A fact stated in conversation (e.g. "I prefer PostgreSQL for transactional applications") is stored, retrievable via `maaya memory search`, and influences a later relevant response.
-- [ ] `maaya memory inspect <id>` gives a complete, honest provenance answer.
-- [ ] `maaya memory export` produces a portable file the user could take elsewhere.
-- [ ] Memories carry `domain` (`work|personal|study|global`), set from the session mode, with an index and filter support (test)
-- [ ] Personal-mode write policy is enforced: casual chatter is not stored, explicit "remember" is (test)
-- [ ] Correction flow works: updates the memory, writes a correction event, lowers same-source confidence, never deletes silently (test)
-- [ ] Every migration has a working `down`; migrate → rollback → migrate was run successfully on the Docker database
-- [ ] `usage_records` table exists and the PostgreSQL `UsageRecorder` persists records (test)
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] A fact stated in conversation (e.g. "I prefer PostgreSQL for transactional applications") is stored, retrievable via `maaya memory search`, and influences a later relevant response. (Verified in `tests/phase3-memory.test.mjs:test 2`)
+- [x] `maaya memory inspect <id>` gives a complete, honest provenance answer. (Verified in `tests/phase3-memory.test.mjs:test 3` and CLI `maaya memory inspect`)
+- [x] `maaya memory export` produces a portable file the user could take elsewhere. (Verified in `tests/phase3-memory.test.mjs:test 4` and CLI `maaya memory export --format json|markdown`)
+- [x] Memories carry `domain` (`work|personal|study|global`), set from the session mode, with an index and filter support (test) (Verified in `tests/phase3-memory.test.mjs:test 5` and PostgreSQL schema `idx_memories_domain`)
+- [x] Personal-mode write policy is enforced: casual chatter is not stored, explicit "remember" is (test) (Verified in `tests/phase3-memory.test.mjs:test 6`)
+- [x] Correction flow works: updates the memory, writes a correction event, lowers same-source confidence, never deletes silently (test) (Verified in `tests/phase3-memory.test.mjs:test 7`)
+- [x] Every migration has a working `down`; migrate → rollback → migrate was run successfully on the Docker database (Verified via `npm run db:migrate` / `rollback` and in `tests/phase3-memory.test.mjs:test 1`)
+- [x] `usage_records` table exists and the PostgreSQL `UsageRecorder` persists records (test) (Verified in `tests/phase3-memory.test.mjs:test 9`)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 29/29 tests pass across smoke, Phase 1, Phase 2, and Phase 3)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: 11+ commits on `phase/3-persistent-memory`, `.env` gitignored)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-010`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `packages/memory`:
+  - `types.ts`: Core memory contracts (`Memory`, `MemoryType`, `MemoryDomain`, `EntityRef`, `CorrectionEvent`, `MemoryQuery`, `MemoryInspection`).
+  - `db/migrations/001_initial.ts`: Reversible migration creating `memories` table (with domain, type, confidence, trigram index), `correction_events` audit table, and `usage_records` table.
+  - `db/migrator.ts`: `DatabaseMigrator` handling `migrate()`, `rollback(steps)`, and `status()`.
+  - `db/connection.ts`: PostgreSQL connection pool management with health check and environment fallback.
+  - `db/cli.ts`: CLI entrypoint for `db:migrate`, `db:rollback`, and `db:status`.
+  - `usage-recorder.ts`: `PostgresUsageRecorder` persisting model usage records and token costs to PostgreSQL.
+  - `repository.ts`: `MemoryRepository` providing domain-scoped CRUD, keyword/stem search, inspection, and portable export.
+  - `contradiction.ts`: `ContradictionDetector` detecting polarity/preference conflicts and handling memory reinforcement.
+  - `decay.ts`: `MemoryDecayManager` implementing exponential confidence decay with access recency and exemption rules.
+  - `corrections.ts`: `MemoryCorrectionManager` executing non-destructive memory corrections, recording audit events in `correction_events`, and attenuating same-source confidence.
+  - `extractor.ts`: `MemoryExtractor` extracting memories asynchronously and enforcing the personal-mode write policy (rejecting casual chatter).
+  - `core-adapter.ts`: `CoreMemoryAdapter` bridging `packages/memory` to `packages/core` pipeline stages.
+- `tests/phase3-memory.test.mjs`: Comprehensive test suite verifying all 9 persistent memory DoD requirements.
+- Decision `D-010` in `DECISIONS.md`.
+
+**What changed:**
+- `packages/core/src/pipeline.ts`: Extended `MemoryRetrievalStage` and `ContextBuilderStage` to retrieve domain-scoped memories and incorporate them into prompt context; updated `MemoryUpdateStage` with non-blocking async hook.
+- `packages/core/src/core.ts`: Wired `memoryStore` option in `MaayaCore`, invoking async background memory extraction on incoming messages.
+- `apps/cli/src/index.ts`: Added CLI subcommands `maaya memory list`, `search`, `inspect`, `forget`, `export`, and `correct`, plus `maaya db migrate`, `rollback`, and `status`. Updated `maaya doctor` to verify PostgreSQL and pgvector health.
+
+**Verification Results:**
+- `npm test`: 29/29 tests pass (smoke tests, Phase 1 core pipeline, Phase 2 model providers, Phase 3 persistent memory).
+- `npm run typecheck`: 0 errors.
+- `npm run lint`: 0 errors.
+- Database migration cycle: `migrate` -> `rollback` -> `migrate` verified on Docker PostgreSQL (`127.0.0.1:5434`).
+- CLI verification: `node apps/cli/dist/index.js doctor` confirmed PostgreSQL connection and pgvector operational.
+
+**How to run:**
+- Run migrations: `npm run db:migrate`
+- Check migration status: `npm run db:status`
+- Rollback migration: `npm run db:rollback`
+- List memories: `node apps/cli/dist/index.js memory list`
+- Search memories: `node apps/cli/dist/index.js memory search "PostgreSQL"`
+- Inspect memory provenance: `node apps/cli/dist/index.js memory inspect <id>`
+- Correct a memory: `node apps/cli/dist/index.js memory correct <id> "New content" --reason "Migrated to new IP"`
+- Export memories: `node apps/cli/dist/index.js memory export --format json`
+- Run test suite: `npm test`
+
+**Next Phase (Phase 4):**
+- Implement `packages/rag`: Hybrid RAG combining pgvector dense embeddings with BM25 sparse keyword search using Reciprocal Rank Fusion (RRF).
+
 
 ---
 
