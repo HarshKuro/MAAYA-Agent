@@ -12,7 +12,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 |-------|------|--------|------|-----------|
 | 0 | Foundation & Docker | COMPLETE | 2026-10-16 | tag: phase-0-complete |
 | 1 | Core runtime | COMPLETE | 2026-10-16 | tag: phase-1-complete |
-| 2 | Model providers | NOT_STARTED | — | — |
+| 2 | Model providers | COMPLETE | 2026-10-18 | tag: phase-2-complete |
 | 3 | Persistent memory | NOT_STARTED | — | — |
 | 4 | Hybrid RAG | NOT_STARTED | — | — |
 | 5 | Reasoning & opposition | NOT_STARTED | — | — |
@@ -146,21 +146,57 @@ Prompt: `prompts/phase-02-model-provider.md`
 
 ### Definition of Done
 
-- [ ] Switching the configured provider (e.g. Ollama → OpenRouter) requires only a config change, no code change.
-- [ ] `maaya chat`/`maaya ask` work against at least two different adapters in testing.
-- [ ] Streaming and embedding both function through the abstraction.
-- [ ] `UsageRecord` is produced for chat and embedding calls through a `UsageRecorder` interface (test shows token counts, latency, provider and mode recorded)
-- [ ] Pricing is read from user-editable config; an unknown model yields `null` cost (test)
-- [ ] Local-only profile blocks cloud providers with a clear error (test)
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] Switching the configured provider (e.g. Ollama → OpenRouter) requires only a config change, no code change. (Verified in `tests/phase2-models.test.mjs:test 1` and `packages/models/src/registry.ts`)
+- [x] `maaya chat`/`maaya ask` work against at least two different adapters in testing. (Verified via `apps/cli` with `--provider mock` and `--provider groq`, plus unit test `tests/phase2-models.test.mjs:test 2`)
+- [x] Streaming and embedding both function through the abstraction. (Verified in `tests/phase2-models.test.mjs:test 3`)
+- [x] `UsageRecord` is produced for chat and embedding calls through a `UsageRecorder` interface (test shows token counts, latency, provider and mode recorded) (Verified in `tests/phase2-models.test.mjs:test 4`)
+- [x] Pricing is read from user-editable config; an unknown model yields `null` cost (test) (Verified in `tests/phase2-models.test.mjs:test 5` and `packages/models/src/usage.ts`)
+- [x] Local-only profile blocks cloud providers with a clear error (test) (Verified in `tests/phase2-models.test.mjs:test 6` with `network.mode = "local-only"`)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 19/19 tests passing)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: `.env` is strictly gitignored)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-009`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `packages/models`:
+  - `types.ts`: Core `ModelProvider`, `ChatMessage`, `ChatRequest`, `ChatResponse`, `ChatStreamChunk`, and `ProviderConfig` contracts.
+  - `usage.ts`: `UsageRecord` contract, user-editable `PricingTable` (`DEFAULT_PRICING_TABLE`), `CostCalculator` (evaluating $0 for local models and `null` for unknown models), and `InMemoryUsageRecorder`.
+  - `adapters/base.ts`: `BaseAdapter` providing token estimation, latency measurement, `network.mode = "local-only"` enforcement, and usage recording hooks.
+  - `adapters/mock.ts`: `MockModelProvider` for unit testing streaming and embedding dimensions.
+  - `adapters/openai-compatible.ts`: Generic streaming and embedding adapter parsing Server-Sent Events (SSE) and token counts.
+  - `adapters/groq.ts`: Fast cloud LLM adapter configured for `https://api.groq.com/openai/v1` supporting `openai/gpt-oss-20b` and user models, with explicit guidance on embedding limitations.
+  - `adapters/openrouter.ts`: OpenRouter adapter with attribution headers.
+  - `adapters/ollama.ts`: Native local Ollama adapter supporting `/api/chat` streaming and `/api/embed` embeddings.
+  - `adapters/lmstudio.ts`: Local LM Studio adapter.
+  - `registry.ts`: `ModelProviderRegistry` factory resolving configured providers by name, supporting runtime switching, aliases, and offline mode validation.
+- `tests/phase2-models.test.mjs`: Comprehensive test suite verifying all 7 model provider DoD requirements.
+- Decision `D-009` in `DECISIONS.md`.
+
+**What changed:**
+- `packages/core/src/core.ts` & `pipeline.ts`: Integrated with `ModelProvider` from `@maaya/models`, delegating message execution to the active provider.
+- `apps/cli/src/index.ts`: Added `-p, --provider` option to `chat` and `ask`, loaded `.env` with `dotenv`, wired dynamic registry resolution, and updated `maaya doctor` to inspect configured model providers and active network mode.
+
+**Verification Results:**
+- `npm test`: 19/19 tests pass (3 smoke tests, 8 Phase 1 pipeline tests, 8 Phase 2 model provider tests).
+- `npm run typecheck`: 0 errors.
+- `npm run lint`: 0 errors.
+- `node apps/cli/dist/index.js ask "Hello MAAYA" --provider mock`: Streamed tokens cleanly.
+- `node apps/cli/dist/index.js ask "Respond in 5 words: What is MAAYA?" --provider groq`: Streamed live response from Groq API in real time.
+- `node apps/cli/dist/index.js doctor`: Confirmed registered providers and default active provider.
+
+**How to run:**
+- Single query with default provider: `node apps/cli/dist/index.js ask "Your query"`
+- Single query with Groq: `node apps/cli/dist/index.js ask "Your query" --provider groq`
+- Interactive chat with mode and provider: `node apps/cli/dist/index.js chat --mode work --provider groq`
+- Run test suite: `npm test`
+
+**Next Phase (Phase 3):**
+- Implement `packages/memory`: PostgreSQL 16 + `pgvector` persistence for facts, entities, conversations, and usage records.
+- Implement domain scoping (`work | personal | study | global`), memory write policies, and correction flows.
+
 
 ---
 

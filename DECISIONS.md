@@ -59,4 +59,8 @@ Format:
 - Why: satisfies fast-path TTFT requirements for simple conversational requests while allowing complex requests to trigger the full reasoning/critic pipeline.
 - Alternatives considered: single monolithic handler function (rejected to enable unit-testing individual stages).
 
-
+## D-009 — Model Provider Abstraction with Unified Streaming, Usage Metering, and Local-Only Enforcement
+- Date: 2026-10-18   - Phase: 2   - Status: accepted
+- Decision: `packages/models` provides a swappable `ModelProvider` contract (`chat`, `stream`, `embed`) decoupling Core from vendor SDKs. It includes adapters for Ollama, LM Studio, Groq, OpenRouter, OpenAI-compatible APIs, and Mock. Every call produces a `UsageRecord` with token counts, latency, mode, and cost. `CostCalculator` evaluates costs from a user-editable pricing table ($0 for local, `null` for unknown models). A `local-only` network profile strictly blocks cloud endpoints.
+- Why: Satisfies the zero-cloud-lock-in constraint while supporting high-speed cloud providers (like Groq) when configured. Ensures cost transparency and local privacy.
+- Alternatives considered: Using LangChain or Vercel AI SDK directly (rejected to avoid external bloat and preserve full architectural autonomy and offline guarantees).

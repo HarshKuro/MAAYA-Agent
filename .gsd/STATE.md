@@ -7,21 +7,26 @@ updated: 2026-10-16T14:40:00Z
 ## Current Position
 
 **Milestone:** MVP
-**Phase:** 1 - Core Runtime & Agent Lifecycle Skeleton
+**Phase:** 2 - Model Provider Abstraction
 **Status:** complete
 **Plan:** Complete
 
 ## Last Action
 
-- Phase 1 completed and verified.
-- Core runtime pipeline implemented with short-circuit router, modes, session management, and streaming CLI.
-- 11/11 tests passing, typecheck and lint clean.
+- Phase 2 completed and verified.
+- Implemented `packages/models` swappable `ModelProvider` contract (`chat`, `stream`, `embed`) with adapters for Ollama, LM Studio, Groq, OpenRouter, OpenAI-compatible APIs, and Mock.
+- Integrated Groq (`openai/gpt-oss-20b`) and verified live streaming response.
+- Usage tracking with `UsageRecord`, `InMemoryUsageRecorder`, and user-editable `CostCalculator` ($0 for local, null for unknown models).
+- Enforced `network.mode = "local-only"` blocking cloud providers.
+- 19/19 tests passing (`npm test`), typecheck and lint clean.
 
 ## Next Steps
 
-1. Start Phase 2 (Model Provider Abstraction).
-2. Implement model adapters for Ollama and OpenRouter in `packages/models`.
-3. Add token usage recording and pricing engine.
+1. Start Phase 3 (Persistent Memory).
+2. Implement PostgreSQL 16 + pgvector schema and migrations in `packages/memory`.
+3. Implement `usage_records` table and PostgreSQL `UsageRecorder`.
+4. Implement domain-scoped retrieval (`work | personal | study | global`).
+
 
 
 

@@ -12,7 +12,7 @@ updated: 2026-10-16T14:40:00Z
 ## Must-Haves (from SPEC)
 
 - [ ] Functional host CLI with agent lifecycle and short-circuit routing
-- [ ] Multi-provider LLM abstraction (Ollama & cloud) with token and cost tracking
+- [x] Multi-provider LLM abstraction (Ollama & cloud) with token and cost tracking
 - [ ] PostgreSQL 16 + pgvector persistent memory with domain scoping
 - [ ] Hybrid vector + BM25 RAG with reciprocal rank fusion
 - [ ] Agent reasoning pipeline, MAAYA Insight, and decision opposition
@@ -51,8 +51,8 @@ updated: 2026-10-16T14:40:00Z
 ---
 
 ### Phase 2: Model Provider Abstraction
-**Status:** ⬜ Not Started
-**Objective:** Abstract model providers (Ollama, OpenRouter, OpenAI compatible) with streaming and cost recording.
+**Status:** ✅ Complete
+**Objective:** Abstract model providers (Ollama, LM Studio, Groq, OpenRouter, OpenAI compatible, Mock) with streaming, token/latency metrics, user-editable pricing, and local-only network enforcement.
 **Prompt:** `prompts/phase-02-model-provider.md`
 **Depends on:** Phase 1
 
