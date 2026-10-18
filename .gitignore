@@ -10,3 +10,4 @@ backups/
 .DS_Store
 .turbo/
 *.tsbuildinfo
+*.code-workspace

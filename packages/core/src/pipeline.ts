@@ -20,10 +20,50 @@ export interface PipelineStage<TInput = unknown, TOutput = unknown> {
   execute(context: PipelineContext, input?: TInput): Promise<TOutput>;
 }
 
+export interface ModelMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string;
+}
+
+export interface ModelRequest {
+  messages: ModelMessage[];
+  model?: string;
+  temperature?: number;
+  maxTokens?: number;
+  mode?: string;
+  sessionId?: string;
+  taskType?: string;
+}
+
+export interface ModelResponse {
+  content: string;
+  model: string;
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+  };
+}
+
+export interface ModelStreamChunk {
+  delta: string;
+  done: boolean;
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+  };
+}
+
 export interface ModelProvider {
   name: string;
-  generateText(prompt: string, context?: PipelineContext): Promise<string>;
-  streamText(prompt: string, context?: PipelineContext): AsyncIterable<string>;
+  isLocal?: boolean;
+  defaultModel?: string;
+  chat?(request: ModelRequest): Promise<ModelResponse>;
+  stream?(request: ModelRequest): AsyncIterable<ModelStreamChunk>;
+  embed?(input: string | string[]): Promise<number[][]>;
+  generateText?(prompt: string, context?: PipelineContext): Promise<string>;
+  streamText?(prompt: string, context?: PipelineContext): AsyncIterable<string>;
 }
 
 /**
@@ -31,6 +71,23 @@ export interface ModelProvider {
  */
 export class DefaultModelProvider implements ModelProvider {
   name = 'default-test-provider';
+  isLocal = true;
+  defaultModel = 'default-test-model';
+
+  async chat(request: ModelRequest): Promise<ModelResponse> {
+    const lastMsg = request.messages[request.messages.length - 1]?.content || '';
+    const content = `[${request.mode || 'work'}] Response to: "${lastMsg}"`;
+    return { content, model: this.defaultModel };
+  }
+
+  async *stream(request: ModelRequest): AsyncIterable<ModelStreamChunk> {
+    const res = await this.chat(request);
+    const tokens = res.content.split(/(\s+)/);
+    for (const token of tokens) {
+      if (token) yield { delta: token, done: false };
+    }
+    yield { delta: '', done: true };
+  }
 
   async generateText(prompt: string, context?: PipelineContext): Promise<string> {
     const mode = context?.mode || 'work';
@@ -43,6 +100,11 @@ export class DefaultModelProvider implements ModelProvider {
     for (const token of tokens) {
       yield token;
     }
+  }
+
+  async embed(input: string | string[]): Promise<number[][]> {
+    const inputs = Array.isArray(input) ? input : [input];
+    return inputs.map(() => new Array(1536).fill(0.01));
   }
 }
 

@@ -124,7 +124,21 @@ export class MaayaCore extends EventEmitter {
 
   async handleMessage(rawInput: string, sessionId?: string, requestedMode?: Mode): Promise<{ response: string; context: PipelineContext }> {
     const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode);
-    const response = await this.modelProvider.generateText(prompt, context);
+    const provider = this.modelProvider as any;
+
+    let response = '';
+    if (typeof provider.chat === 'function') {
+      const res = await provider.chat({
+        messages: [{ role: 'user', content: prompt }],
+        mode: context.mode,
+        sessionId: context.sessionId,
+      });
+      response = res.content;
+    } else if (typeof provider.generateText === 'function') {
+      response = await provider.generateText(prompt, context);
+    } else {
+      throw new Error(`Model provider '${provider.name}' does not implement chat or generateText.`);
+    }
 
     this.sessionManager.addMessage(context.sessionId, {
       role: 'assistant',
@@ -138,11 +152,30 @@ export class MaayaCore extends EventEmitter {
 
   async *handleMessageStream(rawInput: string, sessionId?: string, requestedMode?: Mode): AsyncIterable<string> {
     const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode);
+    const provider = this.modelProvider as any;
 
     let fullResponse = '';
-    for await (const chunk of this.modelProvider.streamText(prompt, context)) {
-      fullResponse += chunk;
-      yield chunk;
+    if (typeof provider.stream === 'function') {
+      for await (const chunk of provider.stream({
+        messages: [{ role: 'user', content: prompt }],
+        mode: context.mode,
+        sessionId: context.sessionId,
+      })) {
+        const delta = typeof chunk === 'string' ? chunk : chunk.delta || '';
+        if (delta) {
+          fullResponse += delta;
+          yield delta;
+        }
+      }
+    } else if (typeof provider.streamText === 'function') {
+      for await (const chunk of provider.streamText(prompt, context)) {
+        fullResponse += chunk;
+        yield chunk;
+      }
+    } else {
+      const single = await this.handleMessage(rawInput, sessionId, requestedMode);
+      yield single.response;
+      return;
     }
 
     this.sessionManager.addMessage(context.sessionId, {
