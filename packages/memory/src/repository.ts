@@ -195,9 +195,33 @@ export class MemoryRepository {
     }
 
     if (query.search) {
-      conditions.push(`(content ILIKE $${idx} OR content % $${idx})`);
-      values.push(`%${query.search}%`);
-      idx++;
+      const rawTerm = query.search.trim();
+      const stopWords = new Set([
+        'which', 'should', 'i', 'for', 'the', 'a', 'an', 'is', 'in', 'of', 'to',
+        'what', 'how', 'do', 'can', 'you', 'me', 'my', 'we', 'are', 'with', 'from',
+        'tell', 'give', 'show', 'know'
+      ]);
+
+      const words = rawTerm
+        .toLowerCase()
+        .replace(/[^\w\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w) => w.length >= 3 && !stopWords.has(w));
+
+      const searchClauses: string[] = [];
+
+      // Whole phrase match
+      searchClauses.push(`content ILIKE $${idx++}`);
+      values.push(`%${rawTerm}%`);
+
+      // Token matches with stem support (e.g. transaction / transactional)
+      for (const word of words) {
+        const stem = word.length > 6 ? word.slice(0, 5) : word;
+        searchClauses.push(`content ILIKE $${idx++}`);
+        values.push(`%${stem}%`);
+      }
+
+      conditions.push(`(${searchClauses.join(' OR ')})`);
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
