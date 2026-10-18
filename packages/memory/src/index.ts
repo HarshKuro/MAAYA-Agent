@@ -5,6 +5,8 @@ export * from './usage-recorder.js';
 export * from './repository.js';
 export * from './contradiction.js';
 export * from './decay.js';
+export * from './corrections.js';
+
 
 
 
