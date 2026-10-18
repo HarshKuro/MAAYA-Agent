@@ -6,6 +6,7 @@ import {
   PipelineContext,
   ModelProvider,
   DefaultModelProvider,
+  MemoryStore,
   InputNormalizationStage,
   RouterStage,
   MemoryRetrievalStage,
@@ -22,6 +23,7 @@ export interface MaayaCoreOptions {
   modelProvider?: ModelProvider;
   modeRegistry?: ModeRegistry;
   sessionManager?: SessionManager;
+  memoryStore?: MemoryStore;
 }
 
 export class MaayaCore extends EventEmitter {
@@ -32,20 +34,22 @@ export class MaayaCore extends EventEmitter {
   // Stages
   readonly inputNormalizationStage = new InputNormalizationStage();
   readonly routerStage = new RouterStage();
-  readonly memoryRetrievalStage = new MemoryRetrievalStage();
+  readonly memoryRetrievalStage: MemoryRetrievalStage;
   readonly contextBuilderStage = new ContextBuilderStage();
   readonly planStage = new PlanStage();
   readonly toolSelectionStage = new ToolSelectionStage();
   readonly permissionCheckStage = new PermissionCheckStage();
   readonly toolExecutionStage = new ToolExecutionStage();
   readonly criticStage = new CriticStage();
-  readonly memoryUpdateStage = new MemoryUpdateStage();
+  readonly memoryUpdateStage: MemoryUpdateStage;
 
   constructor(options: MaayaCoreOptions = {}) {
     super();
     this.modeRegistry = options.modeRegistry || new ModeRegistry();
     this.sessionManager = options.sessionManager || new SessionManager();
     this.modelProvider = options.modelProvider || new DefaultModelProvider();
+    this.memoryRetrievalStage = new MemoryRetrievalStage(options.memoryStore);
+    this.memoryUpdateStage = new MemoryUpdateStage(options.memoryStore);
 
     // Bubble session mode events
     this.sessionManager.on('modeChanged', (event) => {
@@ -147,6 +151,9 @@ export class MaayaCore extends EventEmitter {
       mode: context.mode,
     });
 
+    // Asynchronously extract and persist memories without blocking response
+    this.memoryUpdateStage.updateAsync(rawInput, response, context);
+
     return { response, context };
   }
 
@@ -184,5 +191,9 @@ export class MaayaCore extends EventEmitter {
       timestamp: new Date(),
       mode: context.mode,
     });
+
+    // Asynchronously extract and persist memories without blocking response
+    this.memoryUpdateStage.updateAsync(rawInput, fullResponse, context);
   }
 }
+

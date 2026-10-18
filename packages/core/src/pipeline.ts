@@ -144,14 +144,31 @@ export class RouterStage implements PipelineStage {
 }
 
 
-// Stage 3: Memory Retrieval Stage (Stub for Phase 3/4)
+export interface MemoryStore {
+  retrieve(query: string, domain: string, limit?: number): Promise<string[]>;
+  saveAsync?(userMessage: string, assistantResponse: string, context: PipelineContext): Promise<void>;
+}
+
+// Stage 3: Memory Retrieval Stage
 export class MemoryRetrievalStage implements PipelineStage {
   name = 'memory-retrieval';
+  private memoryStore?: MemoryStore;
+
+  constructor(memoryStore?: MemoryStore) {
+    this.memoryStore = memoryStore;
+  }
 
   async execute(context: PipelineContext): Promise<string[]> {
     context.executedStages.push(this.name);
-    // In Phase 1, memory retrieval is a stub returning mode-scoped dummy item
-    context.retrievedMemory = [`[stub memory for domain: ${context.mode}]`];
+    if (this.memoryStore) {
+      context.retrievedMemory = await this.memoryStore.retrieve(
+        context.message.normalizedText,
+        context.mode,
+        5
+      );
+    } else if (!context.retrievedMemory || context.retrievedMemory.length === 0) {
+      context.retrievedMemory = [`[stub memory for domain: ${context.mode}]`];
+    }
     return context.retrievedMemory;
   }
 }
@@ -162,7 +179,11 @@ export class ContextBuilderStage implements PipelineStage {
 
   async execute(context: PipelineContext): Promise<string> {
     context.executedStages.push(this.name);
-    context.builtContext = `Mode: ${context.mode} (${context.modeConfig.tone})\nUser: ${context.message.normalizedText}`;
+    let contextStr = `Mode: ${context.mode} (${context.modeConfig.tone})\nUser: ${context.message.normalizedText}`;
+    if (context.retrievedMemory && context.retrievedMemory.length > 0 && !context.retrievedMemory[0].startsWith('[stub')) {
+      contextStr += `\nRelevant Memories:\n${context.retrievedMemory.map((m) => `- ${m}`).join('\n')}`;
+    }
+    context.builtContext = contextStr;
     return context.builtContext;
   }
 }
@@ -232,12 +253,27 @@ export class CriticStage implements PipelineStage {
   }
 }
 
-// Stage 10: Memory Update Stage (Stub for Phase 3)
+// Stage 10: Memory Update Stage
 export class MemoryUpdateStage implements PipelineStage {
   name = 'memory-update';
+  private memoryStore?: MemoryStore;
+
+  constructor(memoryStore?: MemoryStore) {
+    this.memoryStore = memoryStore;
+  }
 
   async execute(context: PipelineContext): Promise<void> {
     context.executedStages.push(this.name);
-    // Stub
+  }
+
+  async updateAsync(userMessage: string, assistantResponse: string, context: PipelineContext): Promise<void> {
+    if (this.memoryStore && typeof this.memoryStore.saveAsync === 'function') {
+      try {
+        await this.memoryStore.saveAsync(userMessage, assistantResponse, context);
+      } catch {
+        // Non-blocking background catch
+      }
+    }
   }
 }
+
