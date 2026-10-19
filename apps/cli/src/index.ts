@@ -16,19 +16,28 @@ import {
   closePool,
   testConnection,
 } from '@maaya/memory';
+import {
+  DocumentIngestionPipeline,
+  HybridRetriever,
+} from '@maaya/rag';
 
 // Load .env
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, '../../..', '.env') });
 
 const registry = new ModelProviderRegistry();
+const defaultProvider = registry.getDefault();
 const memoryRepo = new MemoryRepository();
 const correctionManager = new MemoryCorrectionManager(memoryRepo);
 const memoryStore = new CoreMemoryAdapter(memoryRepo);
+const hybridRetriever = new HybridRetriever({
+  modelProvider: defaultProvider,
+});
 
 const core = new MaayaCore({
-  modelProvider: registry.getDefault(),
+  modelProvider: defaultProvider,
   memoryStore,
+  hybridRetriever,
 });
 
 const program = new Command();
@@ -403,6 +412,136 @@ dbCmd
       await closePool();
     }
   });
+
+// --- Phase 4: Hybrid RAG Commands ---
+
+program
+  .command('ingest <filePath>')
+  .description('Ingest a document or file into the MAAYA knowledge base')
+  .option('-d, --domain <domain>', 'Domain: work | personal | study | global', 'work')
+  .option('-t, --title <title>', 'Document title')
+  .option('-s, --source-type <type>', 'Source type: file | notes | pdf | doc', 'file')
+  .action(async (filePath, options) => {
+    try {
+      const pipeline = new DocumentIngestionPipeline({
+        modelProvider: core.modelProvider as any,
+      });
+      console.log(`Ingesting '${filePath}' into knowledge base [domain: ${options.domain}]...`);
+      const { document, chunks } = await pipeline.ingestFile(filePath, {
+        domain: options.domain,
+        title: options.title,
+        sourceType: options.sourceType,
+      });
+      console.log(`\n✅ Document ingested successfully!`);
+      console.log(`   ID:     ${document.id}`);
+      console.log(`   Title:  ${document.title}`);
+      console.log(`   Domain: ${document.domain}`);
+      console.log(`   Chunks: ${chunks.length} chunk(s) stored with vector embeddings\n`);
+    } catch (err: any) {
+      console.error(`\n❌ Ingestion failed: ${err.message}\n`);
+      process.exit(1);
+    } finally {
+      await closePool();
+    }
+  });
+
+async function handleRagSearch(query: string, options: any) {
+  try {
+    const retriever = new HybridRetriever({
+      modelProvider: core.modelProvider as any,
+    });
+
+    const domains = options.domains
+      ? options.domains.split(',').map((d: string) => d.trim())
+      : undefined;
+
+    const sourceTypes = options.sources
+      ? options.sources.split(',').map((s: string) => s.trim())
+      : undefined;
+
+    const res = await retriever.retrieve({
+      query,
+      sessionMode: options.mode || 'work',
+      filters: {
+        domains,
+        allowCrossMode: Boolean(options.crossMode),
+        sourceTypes,
+        project: options.project,
+        person: options.person,
+      },
+      budget: {
+        maxResults: parseInt(options.limit || '5', 10),
+        maxTokens: parseInt(options.maxTokens || '2048', 10),
+      },
+    });
+
+    console.log(`\n🔍 Hybrid RAG Results for: "${query}"`);
+    console.log(`   Session Mode:      ${options.mode || 'work'}`);
+    console.log(`   Cross-Mode Active: ${res.crossMode ? '⚠️ YES' : 'NO'}`);
+    console.log(`   Domains Queried:   ${res.retrievedDomains.join(', ') || 'none'}`);
+    console.log(`   Sources Consulted: ${res.sourcesUsed.join(', ') || 'none'}`);
+    console.log(`   Total Tokens:      ${res.totalTokens} tokens (truncated: ${res.truncated})\n`);
+
+    if (res.items.length === 0) {
+      console.log('   (No matching context found)\n');
+      return;
+    }
+
+    res.items.forEach((item, index) => {
+      const scoreStr = item.score.toFixed(4);
+      const provStr = `[${item.sourceType}:${item.domain}]`;
+      console.log(`${index + 1}. ${provStr} (Score: ${scoreStr}, Tokens: ${item.tokenCount})`);
+      console.log(`   ${item.content.replace(/\n+/g, ' ').slice(0, 150)}...`);
+      if (item.signals) {
+        const sigParts: string[] = [];
+        if (item.signals.vectorScore !== undefined) sigParts.push(`vec: ${item.signals.vectorScore.toFixed(3)}`);
+        if (item.signals.keywordScore !== undefined) sigParts.push(`kw: ${item.signals.keywordScore.toFixed(3)}`);
+        if (item.signals.temporalScore !== undefined) sigParts.push(`temporal: ${item.signals.temporalScore.toFixed(3)}`);
+        if (item.signals.entityScore) sigParts.push(`entity: ${item.signals.entityScore.toFixed(2)}`);
+        if (item.signals.projectScore) sigParts.push(`project: ${item.signals.projectScore.toFixed(2)}`);
+        if (sigParts.length > 0) {
+          console.log(`   Signals: ${sigParts.join(', ')}`);
+        }
+      }
+      console.log();
+    });
+  } catch (err: any) {
+    console.error(`\n❌ RAG Search failed: ${err.message}\n`);
+    process.exit(1);
+  } finally {
+    await closePool();
+  }
+}
+
+const ragCmd = program
+  .command('rag')
+  .description('Hybrid RAG retrieval and knowledge base operations');
+
+ragCmd
+  .command('search <query>')
+  .description('Execute hybrid RAG retrieval across memories and knowledge base')
+  .option('-m, --mode <mode>', 'Current session mode (work|personal|study)', 'work')
+  .option('-d, --domains <domains>', 'Comma-separated domains to search')
+  .option('--cross-mode', 'Explicitly allow cross-mode retrieval')
+  .option('-s, --sources <sources>', 'Filter by sources: structured_memory,semantic_memory,conversation,knowledge_base')
+  .option('-p, --project <project>', 'Project relevance filter')
+  .option('--person <person>', 'Person relevance filter')
+  .option('-l, --limit <limit>', 'Maximum results to return', '5')
+  .option('--max-tokens <tokens>', 'Maximum token budget', '2048')
+  .action(handleRagSearch);
+
+program
+  .command('search <query>')
+  .description('Execute hybrid RAG retrieval (alias for "maaya rag search")')
+  .option('-m, --mode <mode>', 'Current session mode (work|personal|study)', 'work')
+  .option('-d, --domains <domains>', 'Comma-separated domains to search')
+  .option('--cross-mode', 'Explicitly allow cross-mode retrieval')
+  .option('-s, --sources <sources>', 'Filter by sources: structured_memory,semantic_memory,conversation,knowledge_base')
+  .option('-p, --project <project>', 'Project relevance filter')
+  .option('--person <person>', 'Person relevance filter')
+  .option('-l, --limit <limit>', 'Maximum results to return', '5')
+  .option('--max-tokens <tokens>', 'Maximum token budget', '2048')
+  .action(handleRagSearch);
 
 program.parse(process.argv);
 

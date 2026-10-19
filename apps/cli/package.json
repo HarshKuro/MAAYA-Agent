@@ -15,6 +15,7 @@
     "@maaya/core": "*",
     "@maaya/models": "*",
     "@maaya/memory": "*",
+    "@maaya/rag": "*",
     "commander": "^12.1.0"
   }
 }
