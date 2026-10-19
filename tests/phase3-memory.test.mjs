@@ -30,22 +30,26 @@ test('Phase 3 — Persistent Memory & Schema Tests', async (t) => {
   });
 
   await t.test('1. Every migration has a working down; migrate -> rollback -> migrate cycle succeeds', async () => {
+    const statusBefore = await migrator.status();
+    const latest = statusBefore.filter((s) => s.applied).pop();
+    assert.ok(latest);
+
     // 1. Rollback
     const rolledBack = await migrator.rollback(1);
     assert.equal(rolledBack.length, 1);
-    assert.equal(rolledBack[0], '001_initial_schema');
+    assert.equal(rolledBack[0], latest.version);
 
     const statusAfterRollback = await migrator.status();
-    const initialStatus = statusAfterRollback.find((s) => s.version === '001_initial_schema');
-    assert.equal(initialStatus?.applied, false);
+    const rolledStatus = statusAfterRollback.find((s) => s.version === latest.version);
+    assert.equal(rolledStatus?.applied, false);
 
     // 2. Re-apply migration
     const appliedAgain = await migrator.migrate();
     assert.equal(appliedAgain.length, 1);
-    assert.equal(appliedAgain[0], '001_initial_schema');
+    assert.equal(appliedAgain[0], latest.version);
 
     const statusAfterMigrate = await migrator.status();
-    const finalStatus = statusAfterMigrate.find((s) => s.version === '001_initial_schema');
+    const finalStatus = statusAfterMigrate.find((s) => s.version === latest.version);
     assert.equal(finalStatus?.applied, true);
   });
 
