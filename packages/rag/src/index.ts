@@ -7,3 +7,4 @@ export * from './signals/relevance.js';
 export * from './fusion.js';
 export * from './budget.js';
 export * from './retriever.js';
+export * from './adapter.js';

@@ -17,6 +17,7 @@ import {
   ToolExecutionStage,
   CriticStage,
   MemoryUpdateStage,
+  HybridRetrieverLike,
 } from './pipeline.js';
 
 export interface MaayaCoreOptions {
@@ -24,6 +25,7 @@ export interface MaayaCoreOptions {
   modeRegistry?: ModeRegistry;
   sessionManager?: SessionManager;
   memoryStore?: MemoryStore;
+  hybridRetriever?: HybridRetrieverLike;
 }
 
 export class MaayaCore extends EventEmitter {
@@ -35,7 +37,7 @@ export class MaayaCore extends EventEmitter {
   readonly inputNormalizationStage = new InputNormalizationStage();
   readonly routerStage = new RouterStage();
   readonly memoryRetrievalStage: MemoryRetrievalStage;
-  readonly contextBuilderStage = new ContextBuilderStage();
+  readonly contextBuilderStage: ContextBuilderStage;
   readonly planStage = new PlanStage();
   readonly toolSelectionStage = new ToolSelectionStage();
   readonly permissionCheckStage = new PermissionCheckStage();
@@ -49,6 +51,7 @@ export class MaayaCore extends EventEmitter {
     this.sessionManager = options.sessionManager || new SessionManager();
     this.modelProvider = options.modelProvider || new DefaultModelProvider();
     this.memoryRetrievalStage = new MemoryRetrievalStage(options.memoryStore);
+    this.contextBuilderStage = new ContextBuilderStage(options.hybridRetriever);
     this.memoryUpdateStage = new MemoryUpdateStage(options.memoryStore);
 
     // Bubble session mode events

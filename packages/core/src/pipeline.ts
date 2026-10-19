@@ -12,6 +12,7 @@ export interface PipelineContext {
   plan?: string;
   toolCalls?: Array<{ name: string; params: unknown }>;
   criticism?: string;
+  ragResult?: any;
   executedStages: string[];
 }
 
@@ -143,10 +144,45 @@ export class RouterStage implements PipelineStage {
   }
 }
 
-
 export interface MemoryStore {
   retrieve(query: string, domain: string, limit?: number): Promise<string[]>;
   saveAsync?(userMessage: string, assistantResponse: string, context: PipelineContext): Promise<void>;
+}
+
+export interface HybridRetrieverLike {
+  retrieve(query: {
+    query: string;
+    sessionMode: string;
+    filters?: {
+      domains?: any[];
+      allowCrossMode?: boolean;
+      sourceTypes?: string[];
+      project?: string;
+      person?: string;
+    };
+    budget?: {
+      maxTokens?: number;
+      maxResults?: number;
+      minScore?: number;
+    };
+    currentContext?: {
+      project?: string;
+      person?: string;
+    };
+  }): Promise<{
+    items: Array<{
+      id: string;
+      content: string;
+      sourceType: string;
+      domain: string;
+      score: number;
+      metadata?: Record<string, any>;
+    }>;
+    totalTokens: number;
+    crossMode: boolean;
+    retrievedDomains: string[];
+    truncated: boolean;
+  }>;
 }
 
 // Stage 3: Memory Retrieval Stage
@@ -176,12 +212,50 @@ export class MemoryRetrievalStage implements PipelineStage {
 // Stage 4: Context Builder Stage
 export class ContextBuilderStage implements PipelineStage {
   name = 'context-builder';
+  private hybridRetriever?: HybridRetrieverLike;
+
+  constructor(hybridRetriever?: HybridRetrieverLike) {
+    this.hybridRetriever = hybridRetriever;
+  }
+
+  setRetriever(hybridRetriever: HybridRetrieverLike): void {
+    this.hybridRetriever = hybridRetriever;
+  }
 
   async execute(context: PipelineContext): Promise<string> {
     context.executedStages.push(this.name);
     let contextStr = `Mode: ${context.mode} (${context.modeConfig.tone})\nUser: ${context.message.normalizedText}`;
-    if (context.retrievedMemory && context.retrievedMemory.length > 0 && !context.retrievedMemory[0].startsWith('[stub')) {
-      contextStr += `\nRelevant Memories:\n${context.retrievedMemory.map((m) => `- ${m}`).join('\n')}`;
+
+    // On complex request paths, invoke full hybrid ranker (skips simple-request short-circuits)
+    if (!context.isSimple && this.hybridRetriever) {
+      try {
+        const ragRes = await this.hybridRetriever.retrieve({
+          query: context.message.normalizedText,
+          sessionMode: context.mode,
+          filters: {
+            domains: [context.mode, 'global'],
+          },
+        });
+        context.ragResult = ragRes;
+        if (ragRes.items && ragRes.items.length > 0) {
+          const ragEntries = ragRes.items.map(
+            (item) => `[${item.sourceType}:${item.domain}] ${item.content}`
+          );
+          context.retrievedMemory = ragEntries;
+        }
+      } catch (err) {
+        // Fallback gracefully without throwing
+      }
+    }
+
+    if (
+      context.retrievedMemory &&
+      context.retrievedMemory.length > 0 &&
+      !context.retrievedMemory[0].startsWith('[stub')
+    ) {
+      contextStr += `\nRelevant Memories & Knowledge:\n${context.retrievedMemory
+        .map((m) => `- ${m}`)
+        .join('\n')}`;
     }
     context.builtContext = contextStr;
     return context.builtContext;
