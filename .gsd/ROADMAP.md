@@ -6,15 +6,15 @@ updated: 2026-10-16T14:40:00Z
 
 # Roadmap
 
-> **Current Phase:** 0 - Foundation, Architecture & Docker
-> **Status:** ready_to_start
+> **Current Phase:** 5 - Agent Reasoning, MAAYA Insight & Opposition
+> **Status:** ready_to_plan
 
 ## Must-Haves (from SPEC)
 
-- [ ] Functional host CLI with agent lifecycle and short-circuit routing
+- [x] Functional host CLI with agent lifecycle and short-circuit routing
 - [x] Multi-provider LLM abstraction (Ollama & cloud) with token and cost tracking
 - [x] PostgreSQL 16 + pgvector persistent memory with domain scoping
-- [ ] Hybrid vector + BM25 RAG with reciprocal rank fusion
+- [x] Hybrid vector + BM25 RAG with reciprocal rank fusion
 - [ ] Agent reasoning pipeline, MAAYA Insight, and decision opposition
 - [ ] Business OS (CRM, tasks, commitments, receivables)
 - [ ] Host tools (filesystem, terminal) with strict permission gating
@@ -67,10 +67,15 @@ updated: 2026-10-16T14:40:00Z
 ---
 
 ### Phase 4: Hybrid RAG
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Build hybrid retrieval system combining dense vector embeddings and sparse `pg_trgm` lexical search with reciprocal rank fusion.
 **Prompt:** `prompts/phase-04-hybrid-rag.md`
 **Depends on:** Phase 3
+
+**Plans:**
+- [x] Plan 4.1: Dense vector (pgvector) and sparse lexical (pg_trgm + FTS) retriever signals
+- [x] Plan 4.2: Reciprocal Rank Fusion combiner, context token budgeting, and mode-scoped isolation
+- [x] Plan 4.3: Document ingestion pipeline, Core ContextBuilder wiring, CLI commands, and test suite
 
 ---
 

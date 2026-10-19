@@ -15,10 +15,10 @@
 
 ## Items
 
-- [ ] Complete Phase 0 Docker verification & scaffolding `high` — 2026-10-16
-- [ ] Configure `.env` database password `high` — 2026-10-16
-- [ ] Implement Phase 0 architecture docs in `docs/` `medium` — 2026-10-16
+- [x] Complete Phase 0 Docker verification & scaffolding `high` — 2026-10-16
+- [x] Configure `.env` database password `high` — 2026-10-16
+- [x] Implement Phase 0 architecture docs in `docs/` `medium` — 2026-10-16
 
 ---
 
-*Last updated: 2026-10-16*
+*Last updated: 2026-10-19*
