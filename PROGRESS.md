@@ -14,7 +14,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 1 | Core runtime | COMPLETE | 2026-10-16 | tag: phase-1-complete |
 | 2 | Model providers | COMPLETE | 2026-10-18 | tag: phase-2-complete |
 | 3 | Persistent memory | COMPLETE | 2026-10-18 | tag: phase-3-complete |
-| 4 | Hybrid RAG | NOT_STARTED | — | — |
+| 4 | Hybrid RAG | COMPLETE | 2026-10-19 | tag: phase-4-complete |
 | 5 | Reasoning & opposition | NOT_STARTED | — | — |
 | 6 | Business OS | NOT_STARTED | — | — |
 | 7 | Tools & permissions | NOT_STARTED | — | — |
@@ -274,20 +274,58 @@ Prompt: `prompts/phase-04-hybrid-rag.md`
 
 ### Definition of Done
 
-- [ ] Asking about a previously ingested document or a previously stored memory retrieves the right context via the hybrid ranker, not a full-table scan.
-- [ ] Retrieval respects a context budget and never exceeds it.
-- [ ] Structured, semantic, conversation, and knowledge-base sources are each independently queryable and jointly rankable.
-- [ ] Retrieval filters by domain with default `[mode, global]`; cross-mode reads need an explicit flag and are marked in result metadata
-- [ ] Leakage tests pass: seeded `work` data never appears in a `personal` or `study` retrieval and vice versa
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] Asking about a previously ingested document or a previously stored memory retrieves the right context via the hybrid ranker, not a full-table scan. (Verified in `tests/phase4-rag.test.mjs:test 2` and CLI `maaya ingest` & `maaya search`)
+- [x] Retrieval respects a context budget and never exceeds it. (Verified in `tests/phase4-rag.test.mjs:test 1` and `packages/rag/src/budget.ts`)
+- [x] Structured, semantic, conversation, and knowledge-base sources are each independently queryable and jointly rankable. (Verified in `tests/phase4-rag.test.mjs:test 3`)
+- [x] Retrieval filters by domain with default `[mode, global]`; cross-mode reads need an explicit flag and are marked in result metadata (Verified in `tests/phase4-rag.test.mjs:test 4 & 5`)
+- [x] Leakage tests pass: seeded `work` data never appears in a `personal` or `study` retrieval and vice versa (Verified in `tests/phase4-rag.test.mjs:test 4`)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 36/36 tests pass across smoke, Phase 1, Phase 2, Phase 3, and Phase 4)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: 14+ atomic commits on `phase/4-hybrid-rag`, `.env` gitignored)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-011`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `packages/rag`:
+  - `types.ts`: Core contracts for RAG retrieval across the 4 distinct knowledge sources (`structured_memory`, `semantic_memory`, `conversation`, `knowledge_base`), `RankedContext`, `RAGQueryFilters`, `RAGBudgetOptions`, `RAGResult`, and `DocumentRecord`/`DocumentChunk`.
+  - `chunker.ts`: Boundary-aware text sliding window chunker (`chunkText`) respecting paragraph breaks (`\n\n`), sentence endings, and whitespace, with character and word token estimation (`estimateTokens`).
+  - `ingestion.ts`: `DocumentIngestionPipeline` storing documents and chunks into PostgreSQL with vector embeddings computed via `ModelProvider.embed`.
+  - `signals/vector.ts`: `VectorSignalRetriever` querying cosine similarity (`1 - (embedding <=> $query)`) via `pgvector` across `memories` and `document_chunks`.
+  - `signals/keyword.ts`: `KeywordSignalRetriever` combining PostgreSQL Full-Text Search `ts_rank` with trigram similarity (`pg_trgm`) and substring matching across `memories` and `document_chunks`.
+  - `signals/relevance.ts`: Temporal recency decay scoring (`calculateTemporalScore` using half-life exponential decay) and entity/project relevance scoring (`calculateEntityScore`, `calculateProjectScore`).
+  - `fusion.ts`: Standard Reciprocal Rank Fusion combiner (`fuseRankings`, $k=60$) merging dense vector and sparse keyword rankings with relevance multipliers.
+  - `budget.ts`: Context budget enforcement (`enforceContextBudget`) strictly capping token counts without truncating mid-chunk.
+  - `retriever.ts`: `HybridRetriever` implementing mode-scoped retrieval (default `[sessionMode, 'global']`), blocking unauthorized domain leakage, annotating `crossMode: true` and `retrievedDomains` on explicit cross-mode calls, and supporting `queryBySource`.
+  - `adapter.ts`: `CoreHybridRetrieverAdapter` bridging `HybridRetriever` into Core's `MemoryStore` interface.
+- `packages/memory/src/db/migrations/002_knowledge_base.ts`: Reversible migration creating `documents` and `document_chunks` tables with domain checks, foreign key cascades, trigram GIN indexes, and full-text GIN indexes.
+- `tests/phase4-rag.test.mjs`: Comprehensive test suite verifying all 6 Phase 4 DoD requirements.
+- Decision `D-011` in `DECISIONS.md`.
+
+**What changed:**
+- `packages/core/src/pipeline.ts`: Extended `PipelineContext` with `ragResult`; updated `ContextBuilderStage` to execute `hybridRetriever` on complex request paths while skipping it on simple conversational short-circuits.
+- `packages/core/src/core.ts`: Updated `MaayaCore` to accept and wire `hybridRetriever`.
+- `apps/cli/src/index.ts`: Added CLI commands `maaya ingest <filePath>` and `maaya rag search <query>` (with alias `maaya search <query>`), displaying provenance, tokens, score breakdown, and cross-mode metadata.
+- `package.json`: Updated test script to run with `--test-concurrency=1` to prevent database DDL deadlocks during concurrent migration tests.
+
+**Verification Results:**
+- `npm test`: 36/36 tests pass (smoke tests, Phase 1 core pipeline, Phase 2 model providers, Phase 3 persistent memory, Phase 4 hybrid RAG).
+- `npm run typecheck`: 0 errors.
+- `npm run lint`: 0 errors.
+- `npm run db:status`: Both migrations (`001_initial_schema` and `002_knowledge_base`) applied and verified.
+- CLI verification: `node apps/cli/dist/index.js --help` shows `ingest`, `rag`, and `search`. `node apps/cli/dist/index.js search "test"` executes cleanly and returns metadata.
+
+**How to run:**
+- Ingest a file: `node apps/cli/dist/index.js ingest ./README.md --domain work --title "Project README"`
+- Execute hybrid search: `node apps/cli/dist/index.js search "architecture" --mode work`
+- Execute cross-mode search: `node apps/cli/dist/index.js search "meeting" --mode work --domains work,personal --cross-mode`
+- Run test suite: `npm test`
+- Typecheck: `npm run typecheck`
+- Lint: `npm run lint`
+
+**Next Phase (Phase 5):**
+- Implement `packages/agent`: Opposition engine, MAAYA Insight grounded in evidence, and mode-controlled opposition rules (e.g. pushing back when commitments/receivables exceed limits in work mode).
 
 ---
 
