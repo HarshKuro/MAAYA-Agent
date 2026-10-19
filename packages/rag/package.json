@@ -6,6 +6,11 @@
   "types": "dist/index.d.ts",
   "dependencies": {
     "@maaya/core": "*",
-    "@maaya/memory": "*"
+    "@maaya/models": "*",
+    "@maaya/memory": "*",
+    "pg": "^8.12.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.0"
   }
 }
