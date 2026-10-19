@@ -11,7 +11,7 @@
   "scripts": {
     "build": "tsc -p packages/core/tsconfig.json && tsc -p packages/models/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/rag/tsconfig.json && tsc -p packages/agent/tsconfig.json && tsc -p apps/cli/tsconfig.json",
     "dev": "node apps/cli/dist/index.js",
-    "test": "node --test tests/**/*.test.js tests/**/*.test.mjs",
+    "test": "node --test --test-concurrency=1 tests/**/*.test.js tests/**/*.test.mjs",
     "lint": "node scripts/lint.mjs",
     "typecheck": "tsc --noEmit",
     "db:up": "docker compose up -d",
