@@ -1,10 +1,17 @@
 {
   "name": "@maaya/agent",
   "version": "0.1.0",
+  "description": "MAAYA agent reasoning, opposition engine, and insight generation",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
   "dependencies": {
-    "@maaya/core": "*"
+    "@maaya/core": "*",
+    "@maaya/models": "*",
+    "@maaya/memory": "*",
+    "@maaya/rag": "*"
   }
 }
