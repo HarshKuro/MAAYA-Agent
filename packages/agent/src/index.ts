@@ -6,3 +6,4 @@ export * from './opposition.js';
 export * from './tutor.js';
 export * from './uncertainty.js';
 export * from './critic.js';
+export * from './reasoning.js';
