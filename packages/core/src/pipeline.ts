@@ -13,7 +13,38 @@ export interface PipelineContext {
   toolCalls?: Array<{ name: string; params: unknown }>;
   criticism?: string;
   ragResult?: any;
+  reasoning?: any;
+  maayaInsight?: any;
+  opposition?: any;
+  tutorCheck?: any;
+  operationalMetrics?: Record<string, any>;
   executedStages: string[];
+}
+
+export interface ReasoningEngineLike {
+  execute(options: {
+    query: string;
+    mode: string;
+    isSimple: boolean;
+    evidence: any[];
+    metrics?: Record<string, any>;
+    modePolicies?: {
+      oppositionEnabled?: boolean;
+      insightEnabled?: boolean;
+      tutorCheckEnabled?: boolean;
+      forceCritique?: boolean;
+    };
+  }): Promise<{
+    decisionProposal?: any;
+    opposition?: any;
+    insight?: any;
+    tutorCheck?: any;
+    criticReview?: any;
+    synthesizedPlan?: string;
+    explanation: string;
+    evidenceUsed: any[];
+    uncertaintyNotes?: string;
+  }>;
 }
 
 export interface PipelineStage<TInput = unknown, TOutput = unknown> {
@@ -265,12 +296,64 @@ export class ContextBuilderStage implements PipelineStage {
 // Stage 5: Planning Stage (Skipped for simple requests!)
 export class PlanStage implements PipelineStage {
   name = 'planning';
+  private reasoningEngine?: ReasoningEngineLike;
+
+  constructor(reasoningEngine?: ReasoningEngineLike) {
+    this.reasoningEngine = reasoningEngine;
+  }
+
+  setReasoningEngine(engine: ReasoningEngineLike): void {
+    this.reasoningEngine = engine;
+  }
 
   async execute(context: PipelineContext): Promise<string | undefined> {
     if (context.isSimple) {
       return undefined;
     }
     context.executedStages.push(this.name);
+
+    if (this.reasoningEngine) {
+      try {
+        const evidence = context.ragResult?.items || [];
+        const res = await this.reasoningEngine.execute({
+          query: context.message.normalizedText,
+          mode: context.mode,
+          isSimple: context.isSimple,
+          evidence,
+          metrics: context.operationalMetrics,
+          modePolicies: {
+            oppositionEnabled: context.modeConfig.opposition,
+            insightEnabled: context.modeConfig.insight,
+            tutorCheckEnabled: context.modeConfig.tutorCheck,
+          },
+        });
+
+        context.reasoning = res;
+        context.plan = res.synthesizedPlan || `Plan for complex task in mode: ${context.mode}`;
+        context.maayaInsight = res.insight;
+        context.opposition = res.opposition;
+        context.tutorCheck = res.tutorCheck;
+
+        // If opposition was triggered, inject into builtContext
+        if (res.opposition?.oppose) {
+          context.builtContext += `\n\n[MAAYA OPPOSITION]\n${res.opposition.reason}\nRecommendation: ${res.opposition.recommendation}`;
+        }
+        // If insight surfaced, inject into builtContext
+        if (res.insight) {
+          context.builtContext += `\n\n[MAAYA INSIGHT: ${res.insight.title}]\n${res.insight.summary}\nRecommendation: ${res.insight.recommendation}`;
+        }
+        // If tutor guidance surfaced, inject into builtContext
+        if (res.tutorCheck?.isTutorMode) {
+          const socratic = res.tutorCheck.socraticQuestions.map((q: string) => `• ${q}`).join('\n');
+          context.builtContext += `\n\n[TUTOR GUIDANCE]\n${res.tutorCheck.recommendation}\nSocratic Inquiries:\n${socratic}`;
+        }
+
+        return context.plan;
+      } catch (err) {
+        // Fallback gracefully without breaking pipeline
+      }
+    }
+
     context.plan = `Plan for complex task in mode: ${context.mode}`;
     return context.plan;
   }
@@ -312,17 +395,38 @@ export class ToolExecutionStage implements PipelineStage {
   }
 }
 
-// Stage 9: Optional Decision Critic Stage (Stub for Phase 5)
+// Stage 9: Conditional Decision Critic Stage
 export class CriticStage implements PipelineStage {
   name = 'critic';
 
   async execute(context: PipelineContext): Promise<string | undefined> {
-    // Only runs for complex requests when modeConfig.opposition is active
-    if (context.isSimple || !context.modeConfig.opposition) {
+    // 1. Simple requests never trigger critic
+    if (context.isSimple) {
       return undefined;
     }
+
+    // 2. If modeConfig turns critic off, skip
+    if (context.modeConfig.criticPolicy === 'off') {
+      return undefined;
+    }
+
+    // 3. Conditional: if reasoning ran and critic review was not invoked, skip to save latency
+    if (context.reasoning?.criticReview) {
+      if (!context.reasoning.criticReview.invoked) {
+        return undefined;
+      }
+      context.executedStages.push(this.name);
+      context.criticism = context.reasoning.criticReview.critique || `Critic evaluated proposal under ${context.mode} mode.`;
+      return context.criticism;
+    }
+
+    // 4. Default fallback when no reasoning engine was provided
+    if (!context.modeConfig.opposition) {
+      return undefined;
+    }
+
     context.executedStages.push(this.name);
-    context.criticism = `MAAYA Insight: Evaluated proposal under ${context.mode} mode.`;
+    context.criticism = `MAAYA Insight & Critic: Evaluated proposal under ${context.mode} mode.`;
     return context.criticism;
   }
 }

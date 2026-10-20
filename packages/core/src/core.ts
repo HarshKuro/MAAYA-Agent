@@ -18,6 +18,7 @@ import {
   CriticStage,
   MemoryUpdateStage,
   HybridRetrieverLike,
+  ReasoningEngineLike,
 } from './pipeline.js';
 
 export interface MaayaCoreOptions {
@@ -26,6 +27,7 @@ export interface MaayaCoreOptions {
   sessionManager?: SessionManager;
   memoryStore?: MemoryStore;
   hybridRetriever?: HybridRetrieverLike;
+  reasoningEngine?: ReasoningEngineLike;
 }
 
 export class MaayaCore extends EventEmitter {
@@ -38,7 +40,7 @@ export class MaayaCore extends EventEmitter {
   readonly routerStage = new RouterStage();
   readonly memoryRetrievalStage: MemoryRetrievalStage;
   readonly contextBuilderStage: ContextBuilderStage;
-  readonly planStage = new PlanStage();
+  readonly planStage: PlanStage;
   readonly toolSelectionStage = new ToolSelectionStage();
   readonly permissionCheckStage = new PermissionCheckStage();
   readonly toolExecutionStage = new ToolExecutionStage();
@@ -52,6 +54,7 @@ export class MaayaCore extends EventEmitter {
     this.modelProvider = options.modelProvider || new DefaultModelProvider();
     this.memoryRetrievalStage = new MemoryRetrievalStage(options.memoryStore);
     this.contextBuilderStage = new ContextBuilderStage(options.hybridRetriever);
+    this.planStage = new PlanStage(options.reasoningEngine);
     this.memoryUpdateStage = new MemoryUpdateStage(options.memoryStore);
 
     // Bubble session mode events
@@ -74,7 +77,12 @@ export class MaayaCore extends EventEmitter {
     return this.sessionManager.setMode(sessionId, mode);
   }
 
-  async runPipeline(rawInput: string, sessionId?: string, requestedMode?: Mode): Promise<{ context: PipelineContext; prompt: string }> {
+  async runPipeline(
+    rawInput: string,
+    sessionId?: string,
+    requestedMode?: Mode,
+    operationalMetrics?: Record<string, any>
+  ): Promise<{ context: PipelineContext; prompt: string }> {
     const session = sessionId
       ? this.sessionManager.getOrCreateSession(sessionId, requestedMode || 'work')
       : this.createSession(requestedMode || 'work');
@@ -92,6 +100,7 @@ export class MaayaCore extends EventEmitter {
       isSimple: false,
       retrievedMemory: [],
       builtContext: '',
+      operationalMetrics,
       executedStages: [],
     };
 
@@ -129,8 +138,13 @@ export class MaayaCore extends EventEmitter {
     return { context, prompt };
   }
 
-  async handleMessage(rawInput: string, sessionId?: string, requestedMode?: Mode): Promise<{ response: string; context: PipelineContext }> {
-    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode);
+  async handleMessage(
+    rawInput: string,
+    sessionId?: string,
+    requestedMode?: Mode,
+    operationalMetrics?: Record<string, any>
+  ): Promise<{ response: string; context: PipelineContext }> {
+    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics);
     const provider = this.modelProvider as any;
 
     let response = '';
@@ -160,8 +174,13 @@ export class MaayaCore extends EventEmitter {
     return { response, context };
   }
 
-  async *handleMessageStream(rawInput: string, sessionId?: string, requestedMode?: Mode): AsyncIterable<string> {
-    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode);
+  async *handleMessageStream(
+    rawInput: string,
+    sessionId?: string,
+    requestedMode?: Mode,
+    operationalMetrics?: Record<string, any>
+  ): AsyncIterable<string> {
+    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics);
     const provider = this.modelProvider as any;
 
     let fullResponse = '';
