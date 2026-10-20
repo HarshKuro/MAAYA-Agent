@@ -22,13 +22,26 @@ export interface ReasoningExecutionOptions {
   };
 }
 
+export interface AgentReasoningStageOptions {
+  modelProvider?: any;
+  memoryStore?: any;
+  hybridRetriever?: any;
+}
+
 export class AgentReasoningStage {
+  modelProvider?: any;
   private classifier = new DecisionClassifier();
   private oppositionEngine = new OppositionEngine();
   private insightGenerator = new MaayaInsightGenerator();
   private tutorCheck = new TutorCheck();
   private uncertaintyCalibrator = new UncertaintyCalibrator();
   private criticStage = new ConditionalCriticStage();
+
+  constructor(options?: AgentReasoningStageOptions) {
+    if (options?.modelProvider) {
+      this.modelProvider = options.modelProvider;
+    }
+  }
 
   /**
    * Execute multi-step reasoning:

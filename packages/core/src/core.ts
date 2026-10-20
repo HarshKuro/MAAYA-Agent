@@ -121,6 +121,9 @@ export class MaayaCore extends EventEmitter {
       await this.permissionCheckStage.execute(context);
       await this.toolExecutionStage.execute(context);
       await this.criticStage.execute(context);
+      if (context.reasoning) {
+        this.emit('reasoning', context.reasoning, context);
+      }
     }
 
     // Stage: Memory Update (async / background)

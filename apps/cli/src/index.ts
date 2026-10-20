@@ -20,6 +20,7 @@ import {
   DocumentIngestionPipeline,
   HybridRetriever,
 } from '@maaya/rag';
+import { AgentReasoningStage } from '@maaya/agent';
 
 // Load .env
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -33,11 +34,17 @@ const memoryStore = new CoreMemoryAdapter(memoryRepo);
 const hybridRetriever = new HybridRetriever({
   modelProvider: defaultProvider,
 });
+const reasoningEngine = new AgentReasoningStage({
+  modelProvider: defaultProvider,
+  memoryStore,
+  hybridRetriever,
+});
 
 const core = new MaayaCore({
   modelProvider: defaultProvider,
   memoryStore,
   hybridRetriever,
+  reasoningEngine,
 });
 
 const program = new Command();
@@ -51,8 +58,51 @@ function configureProvider(providerName?: string) {
   if (providerName) {
     const provider = registry.get(providerName);
     core.modelProvider = provider;
+    reasoningEngine.modelProvider = provider;
   }
 }
+
+function renderReasoningCallouts(reasoning: any) {
+  if (!reasoning) return;
+
+  if (reasoning.opposition?.oppose) {
+    console.log('\n┌─────────────────────────────────────────────────────────────┐');
+    console.log('│ 🛡️  MAAYA OPPOSITION                                          │');
+    console.log('├─────────────────────────────────────────────────────────────┤');
+    console.log(`│ ${reasoning.opposition.reason}`);
+    console.log('│');
+    console.log(`│ Recommendation: ${reasoning.opposition.recommendation}`);
+    console.log('└─────────────────────────────────────────────────────────────┘\n');
+  }
+
+  if (reasoning.insight) {
+    console.log('\n┌─────────────────────────────────────────────────────────────┐');
+    console.log(`│ 💡 MAAYA INSIGHT: ${reasoning.insight.title}`);
+    console.log('├─────────────────────────────────────────────────────────────┤');
+    console.log(`│ ${reasoning.insight.summary}`);
+    if (reasoning.insight.evidence?.length > 0) {
+      console.log(`│ Evidence: ${reasoning.insight.evidence.join('; ')}`);
+    }
+    console.log(`│ Recommendation: ${reasoning.insight.recommendation}`);
+    console.log('└─────────────────────────────────────────────────────────────┘\n');
+  }
+
+  if (reasoning.tutorCheck?.isTutorMode && reasoning.tutorCheck.recommendation) {
+    console.log('\n┌─────────────────────────────────────────────────────────────┐');
+    console.log('│ 🎓 MAAYA TUTOR GUIDANCE                                      │');
+    console.log('├─────────────────────────────────────────────────────────────┤');
+    console.log(`│ ${reasoning.tutorCheck.recommendation}`);
+    if (reasoning.tutorCheck.socraticQuestions?.length > 0) {
+      console.log('│ Socratic Inquiries:');
+      for (const q of reasoning.tutorCheck.socraticQuestions) {
+        console.log(`│   • ${q}`);
+      }
+    }
+    console.log('└─────────────────────────────────────────────────────────────┘\n');
+  }
+}
+
+core.on('reasoning', renderReasoningCallouts);
 
 program
   .command('chat')
@@ -137,6 +187,110 @@ program
     } catch (err: any) {
       console.error(`❌ [${activeProvider} error]: ${err.message}`);
       process.exit(1);
+    }
+  });
+
+program
+  .command('reason <proposal>')
+  .description('Run deep agent reasoning, opposition, and insight analysis on a proposal')
+  .option('-m, --mode <mode>', 'Session mode: work | personal | study', 'work')
+  .option('-p, --provider <provider>', 'Model provider: ollama | groq | openrouter | lmstudio | mock')
+  .action(async (proposal, options) => {
+    try {
+      configureProvider(options.provider);
+    } catch (err: any) {
+      console.error(`❌ Configuration Error: ${err.message}`);
+      process.exit(1);
+    }
+
+    const validModes: Mode[] = ['work', 'personal', 'study'];
+    const mode: Mode = validModes.includes(options.mode as Mode) ? (options.mode as Mode) : 'work';
+
+    console.log(`\n🧠 Analyzing proposal under [${mode}] mode: "${proposal}"...\n`);
+
+    try {
+      const res = await core.handleMessage(proposal, undefined, mode);
+      const reasoning = res.context.reasoning;
+
+      if (!reasoning) {
+        console.log('⚡ Request was classified as simple query; deep reasoning was bypassed.');
+        console.log(`Response: ${res.response}\n`);
+        return;
+      }
+
+      console.log('─'.repeat(70));
+      if (reasoning.decisionProposal) {
+        console.log(`📌 Intent: ${reasoning.decisionProposal.intent.toUpperCase()} (Decision: ${reasoning.decisionProposal.isDecision ? 'YES' : 'NO'}, Stakes: ${reasoning.decisionProposal.stakes})`);
+        if (reasoning.decisionProposal.assumptions?.length > 0) {
+          console.log('\n🔍 Assumptions Identified:');
+          for (const a of reasoning.decisionProposal.assumptions) {
+            console.log(`   - ${a}`);
+          }
+        }
+      }
+
+      if (reasoning.opposition?.oppose) {
+        console.log('\n🛡️  Opposition Triggered:');
+        console.log(`   ${reasoning.opposition.reason}`);
+        if (reasoning.opposition.risksIdentified?.length > 0) {
+          console.log('   Risks:');
+          for (const r of reasoning.opposition.risksIdentified) {
+            console.log(`     • ${r}`);
+          }
+        }
+        if (reasoning.opposition.alternativesConsidered?.length > 0) {
+          console.log('   Alternatives:');
+          for (const alt of reasoning.opposition.alternativesConsidered) {
+            console.log(`     • ${alt}`);
+          }
+        }
+        console.log(`   Recommendation: ${reasoning.opposition.recommendation}`);
+      }
+
+      if (reasoning.insight) {
+        console.log(`\n💡 MAAYA Insight: ${reasoning.insight.title}`);
+        console.log(`   ${reasoning.insight.summary}`);
+        if (reasoning.insight.evidenceCitations?.length > 0) {
+          console.log(`   Evidence: ${reasoning.insight.evidenceCitations.join('; ')}`);
+        }
+        console.log(`   Recommendation: ${reasoning.insight.recommendation}`);
+      }
+
+      if (reasoning.tutorCheck?.isTutorMode) {
+        console.log('\n🎓 Tutor Guidance:');
+        if (reasoning.tutorCheck.recommendation) {
+          console.log(`   ${reasoning.tutorCheck.recommendation}`);
+        }
+        if (reasoning.tutorCheck.socraticQuestions?.length > 0) {
+          console.log('   Socratic Questions:');
+          for (const q of reasoning.tutorCheck.socraticQuestions) {
+            console.log(`     • ${q}`);
+          }
+        }
+      }
+
+      if (reasoning.uncertaintyNotes) {
+        console.log(`\n📊 Uncertainty Calibration:\n   "${reasoning.uncertaintyNotes}"`);
+      }
+
+      if (reasoning.criticReview?.invoked) {
+        console.log(`\n🧐 Critic Review: ${reasoning.criticReview.passed ? 'PASSED' : 'FLAGGED'} (${reasoning.criticReview.triggerReason})`);
+        if (reasoning.criticReview.critique) {
+          console.log(`   Critique: ${reasoning.criticReview.critique}`);
+        }
+      }
+
+      if (reasoning.synthesizedPlan) {
+        console.log(`\n📋 Synthesized Plan:\n${reasoning.synthesizedPlan}`);
+      }
+
+      console.log('─'.repeat(70));
+      console.log(`\n💬 Assistant Response:\n${res.response}\n`);
+    } catch (err: any) {
+      console.error(`❌ Reasoning error: ${err.message}`);
+      process.exit(1);
+    } finally {
+      await closePool();
     }
   });
 
