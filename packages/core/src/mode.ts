@@ -6,6 +6,8 @@ export interface ModeConfig {
   tone: string;
   opposition: boolean;
   insight: boolean;
+  tutorCheck: boolean;
+  criticPolicy: 'conditional' | 'always' | 'off';
   proactive: boolean;
   memoryWritePolicy: 'always' | 'explicit_only' | 'gated';
   allowedToolGroups: string[];
@@ -25,6 +27,8 @@ export class ModeRegistry {
       tone: 'Chief-of-Staff: direct, concise, evidence-led',
       opposition: true,
       insight: true,
+      tutorCheck: false,
+      criticPolicy: 'conditional',
       proactive: true,
       memoryWritePolicy: 'always',
       allowedToolGroups: ['filesystem', 'terminal', 'crm', 'git'],
@@ -36,6 +40,8 @@ export class ModeRegistry {
       tone: 'Relaxed, informal, light',
       opposition: false,
       insight: false,
+      tutorCheck: false,
+      criticPolicy: 'conditional',
       proactive: false,
       memoryWritePolicy: 'explicit_only',
       allowedToolGroups: ['notes', 'calendar'],
@@ -46,11 +52,13 @@ export class ModeRegistry {
       name: 'study',
       tone: 'Patient tutor, precise',
       opposition: false,
-      insight: true,
+      insight: false,
+      tutorCheck: true,
+      criticPolicy: 'conditional',
       proactive: false,
       memoryWritePolicy: 'always',
       allowedToolGroups: ['flashcards', 'search'],
-      description: 'Structured learning with facts, concrete examples, and spaced repetition',
+      description: 'Structured learning with facts, concrete examples, and Socratic tutor checks',
     });
   }
 
