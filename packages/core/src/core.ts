@@ -150,10 +150,21 @@ export class MaayaCore extends EventEmitter {
     const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics);
     const provider = this.modelProvider as any;
 
+    const systemPrompt = `You are MAAYA, an operating agent and proactive Chief of Staff.
+Mode: ${context.mode} (${context.modeConfig.tone}).
+You have access to persistent memory and knowledge retrieved specifically for this session.
+When Relevant Memories & Knowledge are provided in the prompt, treat them as ground-truth facts about the user and their projects, tasks, or preferences.
+Answer the user directly based on those facts. If the user asks about their projects, tasks, or preferences, answer concisely using those memories without claiming you cannot see external systems or accounts.`;
+
+    const chatMessages = [
+      { role: 'system' as const, content: systemPrompt },
+      { role: 'user' as const, content: prompt },
+    ];
+
     let response = '';
     if (typeof provider.chat === 'function') {
       const res = await provider.chat({
-        messages: [{ role: 'user', content: prompt }],
+        messages: chatMessages,
         mode: context.mode,
         sessionId: context.sessionId,
       });
@@ -186,10 +197,21 @@ export class MaayaCore extends EventEmitter {
     const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics);
     const provider = this.modelProvider as any;
 
+    const systemPrompt = `You are MAAYA, an operating agent and proactive Chief of Staff.
+Mode: ${context.mode} (${context.modeConfig.tone}).
+You have access to persistent memory and knowledge retrieved specifically for this session.
+When Relevant Memories & Knowledge are provided in the prompt, treat them as ground-truth facts about the user and their projects, tasks, or preferences.
+Answer the user directly based on those facts. If the user asks about their projects, tasks, or preferences, answer concisely using those memories without claiming you cannot see external systems or accounts.`;
+
+    const chatMessages = [
+      { role: 'system' as const, content: systemPrompt },
+      { role: 'user' as const, content: prompt },
+    ];
+
     let fullResponse = '';
     if (typeof provider.stream === 'function') {
       for await (const chunk of provider.stream({
-        messages: [{ role: 'user', content: prompt }],
+        messages: chatMessages,
         mode: context.mode,
         sessionId: context.sessionId,
       })) {

@@ -217,8 +217,13 @@ export class MemoryRepository {
       // Token matches with stem support (e.g. transaction / transactional)
       for (const word of words) {
         const stem = word.length > 6 ? word.slice(0, 5) : word;
-        searchClauses.push(`content ILIKE $${idx++}`);
+        searchClauses.push(`(content ILIKE $${idx} OR (project_relation IS NOT NULL AND project_relation ILIKE $${idx}))`);
         values.push(`%${stem}%`);
+        idx++;
+      }
+
+      if (/\bprojects?\b/i.test(rawTerm)) {
+        searchClauses.push(`(project_relation IS NOT NULL AND length(project_relation) > 0)`);
       }
 
       conditions.push(`(${searchClauses.join(' OR ')})`);

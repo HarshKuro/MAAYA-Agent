@@ -166,12 +166,28 @@ export class RouterStage implements PipelineStage {
     }
 
     // Simple heuristic: Greetings, time/date, or brief single-word casual queries
-    const isGreeting = /^(hi|hello|hey|greetings|good morning|good evening|yo)\b/i.test(text);
-    const isTimeOrDate = /what (time|date|day) is it/i.test(text);
-    const isCasualShort = text.split(/\s+/).length <= 2 && !text.includes('?');
+    if (/what (time|date|day) is it/i.test(text)) {
+      context.isSimple = true;
+      return true;
+    }
 
-    context.isSimple = isGreeting || isTimeOrDate || isCasualShort;
-    return context.isSimple;
+    // Pure greeting check: "hi", "hello there", "hey", etc. (not followed by questions/inquiries)
+    const isPureGreeting = /^(hi|hello|hey|greetings|good morning|good evening|yo)(\s+(there|maaya|friend|how are you|what's up))?[.!?]?$/i.test(text);
+    if (isPureGreeting) {
+      context.isSimple = true;
+      return true;
+    }
+
+    // Casual short phrase without question or inquiry: "ok", "thanks", "cool"
+    const hasInquiry = /\b(what|who|which|where|when|why|how|list|show|check|find|tell|my|projects?|tasks?|memories|memory)\b|\?/i.test(text);
+    const isCasualShort = text.split(/\s+/).length <= 2 && !hasInquiry;
+    if (isCasualShort) {
+      context.isSimple = true;
+      return true;
+    }
+
+    context.isSimple = false;
+    return false;
   }
 }
 

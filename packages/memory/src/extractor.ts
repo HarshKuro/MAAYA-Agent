@@ -54,10 +54,65 @@ export class MemoryExtractor {
     const candidates: CreateMemoryInput[] = [];
     const text = userMessage.trim();
 
-    // 1. Explicit remember command ("remember that ...", "remember this: ...", "please remember ...")
-    const explicitMatch = text.match(/(?:please\s+)?remember(?:\s+that|\s+this)?(?::|\s+)?(.+)/i);
-    if (explicitMatch && explicitMatch[1].trim().length > 3) {
-      const content = explicitMatch[1].trim().replace(/[.!?]+$/, '');
+    // 1. Explicit memory directives
+    // Suffix: "... keep it in you(r)? memory", "... remember this", "... keep this in mind"
+    const suffixDirectiveMatch = text.match(
+      /^(.*?)(?:,\s*|\s+)(?:please\s+)?(?:keep|store|save|hold)(?:\s+(?:it|this|that))?\s*(?:in|to)?\s*(?:your|you|the)?\s*(?:memory|mind)\b[.!?]*$/i
+    ) || text.match(
+      /^(.*?)(?:,\s*|\s+)(?:please\s+)?(?:remember|note)\s*(?:this|that|it)?\b[.!?]*$/i
+    );
+
+    // Prefix: "remember that ...", "keep in memory that ...", "please remember ..."
+    const prefixDirectiveMatch = text.match(
+      /^(?:please\s+)?(?:remember(?:\s+(?:that|this))?|(?:keep|store|save)(?:\s+(?:it|this|that))?\s*(?:in|to)?\s*(?:your|you|the)?\s*(?:memory|mind)|note(?:\s+(?:that|this))?)(?::|\s+)?(.+)$/i
+    );
+
+    let rawStatement = '';
+    let isExplicit = false;
+
+    if (suffixDirectiveMatch && suffixDirectiveMatch[1].trim().length > 3) {
+      rawStatement = suffixDirectiveMatch[1].trim();
+      isExplicit = true;
+    } else if (prefixDirectiveMatch && prefixDirectiveMatch[1].trim().length > 3) {
+      rawStatement = prefixDirectiveMatch[1].trim();
+      isExplicit = true;
+    }
+
+    // 2. Project declarations (e.g. "I am working on Aerovault right now", "my project is Aerovault")
+    const projectRegex = /(?:i\s+(?:am|'m)\s+(?:currently\s+)?working on|my\s+(?:current\s+)?project\s+(?:is|name is)|we\s+are\s+(?:building|developing|working on))\s+([a-zA-Z0-9_\-]+)(?:\s+right now|\s+currently)?/i;
+    const projectMatch = (rawStatement || text).match(projectRegex);
+    if (projectMatch && projectMatch[1].trim().length > 1) {
+      const projName = projectMatch[1].trim();
+      candidates.push({
+        domain,
+        type: 'FACT',
+        content: `Working on project: ${projName}`,
+        projectRelation: projName.toLowerCase(),
+        importance: isExplicit ? 0.95 : 0.85,
+        confidence: isExplicit ? 1.0 : 0.95,
+        source: isExplicit ? 'user_explicit' : 'conversation',
+      });
+      if (isExplicit) {
+        return candidates;
+      }
+    }
+
+    if (isExplicit) {
+      // Check if statement contains a preference
+      const prefMatch = rawStatement.match(/i (?:prefer|strongly prefer|always use|like)\s+(.+)/i);
+      if (prefMatch && prefMatch[1].trim().length > 3) {
+        candidates.push({
+          domain,
+          type: 'PREFERENCE',
+          content: `I prefer ${prefMatch[1].trim()}`.replace(/[.!?]+$/, ''),
+          importance: 0.9,
+          confidence: 1.0,
+          source: 'user_explicit',
+        });
+        return candidates;
+      }
+
+      const content = rawStatement.replace(/[.!?]+$/, '');
       candidates.push({
         domain,
         type: 'FACT',
@@ -69,7 +124,7 @@ export class MemoryExtractor {
       return candidates;
     }
 
-    // 2. Preference statements ("I prefer ...", "I like ...", "I love ...", "My favorite ...")
+    // 3. Preference statements ("I prefer ...", "I like ...", "I love ...", "My favorite ...")
     const prefMatch = text.match(/i (?:prefer|strongly prefer|always use|like)\s+(.+)/i);
     if (prefMatch && prefMatch[1].trim().length > 3) {
       const content = `I prefer ${prefMatch[1].trim()}`.replace(/[.!?]+$/, '');
@@ -83,7 +138,7 @@ export class MemoryExtractor {
       });
     }
 
-    // 3. Identity statements ("I am a ...", "My name is ...", "I live in ...", "I work as ...")
+    // 4. Identity statements ("I am a ...", "My name is ...", "I live in ...", "I work as ...")
     const identityMatch = text.match(/i (?:am a|work as|live in)\s+(.+)/i);
     if (identityMatch && identityMatch[1].trim().length > 2) {
       candidates.push({
@@ -96,7 +151,7 @@ export class MemoryExtractor {
       });
     }
 
-    // 4. Commitment statements ("I will ... by ...", "I have to finish ...")
+    // 5. Commitment statements ("I will ... by ...", "I have to finish ...")
     const commitMatch = text.match(/i (?:will|promise to|must|need to finish)\s+(.+)/i);
     if (commitMatch && commitMatch[1].trim().length > 3) {
       candidates.push({

@@ -50,7 +50,7 @@ export class KeywordSignalRetriever {
       const memoryConditions: string[] = [
         'domain = ANY($1::varchar[])',
         '(expires_at IS NULL OR expires_at > NOW())',
-        `(to_tsvector('english', content) @@ plainto_tsquery('english', $2) OR similarity(content, $2) > 0.15 OR content ILIKE '%' || $2 || '%')`,
+        `(to_tsvector('english', content) @@ plainto_tsquery('english', $2) OR similarity(content, $2) > 0.15 OR content ILIKE '%' || $2 || '%' OR (project_relation IS NOT NULL AND ($2 ILIKE '%' || project_relation || '%' OR $2 ILIKE '%project%')))`,
       ];
       const params: any[] = [domains, trimmedQuery];
 
