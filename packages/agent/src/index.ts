@@ -5,3 +5,4 @@ export * from './insight.js';
 export * from './opposition.js';
 export * from './tutor.js';
 export * from './uncertainty.js';
+export * from './critic.js';
