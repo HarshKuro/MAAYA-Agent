@@ -6,7 +6,7 @@ updated: 2026-10-16T14:40:00Z
 
 # Roadmap
 
-> **Current Phase:** 5 - Agent Reasoning, MAAYA Insight & Opposition
+> **Current Phase:** 6 - Business Operating System
 > **Status:** ready_to_plan
 
 ## Must-Haves (from SPEC)
@@ -15,7 +15,7 @@ updated: 2026-10-16T14:40:00Z
 - [x] Multi-provider LLM abstraction (Ollama & cloud) with token and cost tracking
 - [x] PostgreSQL 16 + pgvector persistent memory with domain scoping
 - [x] Hybrid vector + BM25 RAG with reciprocal rank fusion
-- [ ] Agent reasoning pipeline, MAAYA Insight, and decision opposition
+- [x] Agent reasoning pipeline, MAAYA Insight, and decision opposition
 - [ ] Business OS (CRM, tasks, commitments, receivables)
 - [ ] Host tools (filesystem, terminal) with strict permission gating
 - [ ] Triple modes (`work`, `personal`, `study`) and one-way Obsidian export
@@ -80,10 +80,15 @@ updated: 2026-10-16T14:40:00Z
 ---
 
 ### Phase 5: Agent Reasoning, MAAYA Insight & Opposition
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Add multi-step planner, proactive insight generator, and evidence-based decision critic.
 **Prompt:** `prompts/phase-05-agent-reasoning.md`
 **Depends on:** Phase 4
+
+**Plans:**
+- [x] Plan 5.1: Intent classification, assumption/risk analysis, and uncertainty calibration
+- [x] Plan 5.2: Traceable MAAYA Insight generator and evidence-based opposition engine with real metrics
+- [x] Plan 5.3: Mode-aware policy isolation, conditional critic stage, CLI commands, and test suite
 
 ---
 

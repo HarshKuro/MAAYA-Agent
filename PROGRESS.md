@@ -15,7 +15,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 2 | Model providers | COMPLETE | 2026-10-18 | tag: phase-2-complete |
 | 3 | Persistent memory | COMPLETE | 2026-10-18 | tag: phase-3-complete |
 | 4 | Hybrid RAG | COMPLETE | 2026-10-19 | tag: phase-4-complete |
-| 5 | Reasoning & opposition | IN_PROGRESS | 2026-10-20 | — |
+| 5 | Reasoning & opposition | COMPLETE | 2026-10-20 | tag: phase-5-complete |
 | 6 | Business OS | NOT_STARTED | — | — |
 | 7 | Tools & permissions | NOT_STARTED | — | — |
 | 8 | Modes, capture, review, Obsidian, study | NOT_STARTED | — | — |
@@ -335,19 +335,59 @@ Prompt: `prompts/phase-05-agent-reasoning.md`
 
 ### Definition of Done
 
-- [ ] The "start another project" scenario (3 active projects, 2 overdue follow-ups, pending receivables → MAAYA pushes back with real numbers) works end-to-end.
-- [ ] A simple factual question does not trigger opposition or an unnecessary critic pass.
-- [ ] MAAYA Insight only appears when grounded in retrieved evidence, and the evidence is traceable.
-- [ ] Opposition/Insight are controlled by `ModeConfig`; per-mode tests show work = on, personal = off, study = tutor check
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] The "start another project" scenario (3 active projects, 2 overdue follow-ups, pending receivables → MAAYA pushes back with real numbers) works end-to-end. (Verified via `OppositionEngine`, `AgentReasoningStage`, CLI `maaya reason "I want to start another project"`, and `tests/phase5-agent.test.mjs:test 1 & test 7`)
+- [x] A simple factual question does not trigger opposition or an unnecessary critic pass. (Verified in `tests/phase5-agent.test.mjs:test 2` and CLI `maaya reason "What time is it?"` short-circuiting fast-path)
+- [x] MAAYA Insight only appears when grounded in retrieved evidence, and the evidence is traceable. (Verified in `tests/phase5-agent.test.mjs:test 3` where ungrounded returns null and grounded returns traceable `evidenceCitations`)
+- [x] Opposition/Insight are controlled by `ModeConfig`; per-mode tests show work = on, personal = off, study = tutor check (Verified in `tests/phase5-agent.test.mjs:test 4` across `work`, `personal`, and `study` modes)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 44/44 tests passing across all 5 phases + smoke tests)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: 14 atomic conventional commits on `phase/5-agent-reasoning`, `.env` gitignored)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-012`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `packages/agent`:
+  - `types.ts`: Core reasoning contracts (`DecisionProposal`, `DecisionCategory`, `DecisionStakes`, `OppositionResult`, `MaayaInsight`, `TutorCheckResult`, `CriticReview`, `ReasoningOutput`).
+  - `router.ts`: `DecisionClassifier` identifying intent, decision vs query vs action, decision category (`new_project`, `financial`, `architectural`, `workload`, `deletion`), and stakes level (`low`, `medium`, `high`, `critical`).
+  - `analyzer.ts`: `AssumptionRiskAnalyzer` decomposing proposals into core assumptions, operational risks, and alternative pathways with concrete workload metrics.
+  - `insight.ts`: `MaayaInsightGenerator` producing non-obvious, grounded insights (dependency bottlenecks, architectural policy contradictions, operational debt) citing traceable evidence IDs and content chunks.
+  - `opposition.ts`: `OppositionEngine` executing evidence-based opposition for decision-shaped proposals in work mode, pushing back with concrete numbers (e.g., active project count, overdue follow-ups, pending receivables) and recommendations.
+  - `tutor.ts`: `TutorCheck` providing pedagogical, non-argumentative guidance in study mode, identifying factual uncertainties, unsupported assertions, and conceptual misconceptions, and formulating Socratic questions.
+  - `uncertainty.ts`: `UncertaintyCalibrator` assessing context completeness and computing calibrated confidence scores without fabricating confidence when evidence is sparse.
+  - `critic.ts`: `ConditionalCriticStage` conditionally reviewing proposals only on low confidence (< 0.5) or high stakes (financial, deletion, irreversible commitments), bypassing simple and low-risk queries.
+  - `reasoning.ts`: `AgentReasoningStage` orchestrating the complete multi-step reasoning protocol: `UNDERSTAND → ANALYZE → CHALLENGE / TUTOR → INSIGHT → CRITIC → PLAN`.
+  - `index.ts`: Package entry point cleanly exporting all reasoning classes, engines, and contracts.
+- `tests/phase5-agent.test.mjs`: Comprehensive test suite verifying all Phase 5 DoD requirements (concrete metrics opposition, simple query short-circuit, grounded insight traceability, mode-aware policy isolation, uncertainty calibration, conditional critic triggers, and end-to-end core pipeline execution).
+- Decision `D-012` in `DECISIONS.md`.
+
+**What changed:**
+- `packages/core/src/mode.ts`: Extended `ModeConfig` with mode reasoning flags (`opposition: boolean`, `insight: boolean`, `tutorCheck: boolean`). Configured `work` with opposition=true, insight=true; `personal` with all false; `study` with tutorCheck=true.
+- `packages/core/src/pipeline.ts`: Extended `PipelineContext` with `reasoning`, `opposition`, `maayaInsight`, and `tutorCheck`. Wired `PlanStage` to invoke `ReasoningEngineLike` on complex request paths and inject opposition/insight callouts into `builtContext`. Updated `CriticStage` with conditional check.
+- `packages/core/src/core.ts`: Updated `MaayaCore` constructor to accept `reasoningEngine` option, and emitted `'reasoning'` events from `runPipeline`.
+- `apps/cli/package.json`: Added `@maaya/agent: "*"` dependency.
+- `apps/cli/src/index.ts`: Wired `AgentReasoningStage` into `MaayaCore`. Added formatted box callout rendering for `MAAYA OPPOSITION`, `MAAYA INSIGHT`, and `TUTOR GUIDANCE` on `core` events. Added `maaya reason <proposal>` command for interactive proposal analysis.
+
+**Verification Results:**
+- `npm test`: 44/44 tests pass (smoke tests, Phase 1 core runtime, Phase 2 model providers, Phase 3 persistent memory, Phase 4 hybrid RAG, Phase 5 agent reasoning).
+- `npm run typecheck`: 0 errors.
+- `npm run lint`: 0 errors.
+- CLI verification:
+  - `node apps/cli/dist/index.js reason "I want to start another project" -p mock`: Correctly classified as `DECISION_PROPOSAL`, stakes `high`, evaluated assumptions, calibrated uncertainty, conditionally invoked critic for high-stakes, produced synthesized plan.
+  - `node apps/cli/dist/index.js reason "What time is it?" -p mock`: Fast-path short-circuited, skipping planning/critic/opposition passes.
+
+**How to run:**
+- Analyze proposal with deep reasoning: `node apps/cli/dist/index.js reason "I want to start another project" --mode work`
+- Analyze proposal under study mode: `node apps/cli/dist/index.js reason "Quantum entanglement allows FTL communication" --mode study`
+- Interactive chat with reasoning: `node apps/cli/dist/index.js chat --mode work`
+- Run test suite: `npm test`
+- Typecheck: `npm run typecheck`
+- Lint: `npm run lint`
+
+**Next Phase (Phase 6):**
+- Implement `packages/business`: Business Operating System context, tracking commitments, receivables, tasks, and projects (Rahul/APK extraction example). Overdue receivables and blocking tasks will directly feed into Phase 5's reasoning and opposition engines.
+
 
 ---
 

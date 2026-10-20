@@ -75,3 +75,16 @@ Format:
 - Why: Memory and ingested knowledge bases must never be conflated, cross-mode data leakage (e.g. work into personal) is unacceptable, and LLM context windows must be protected against overflow.
 - Alternatives considered: Separate microservice for retrieval (rejected to keep runtime local, lightweight, and in-process); single vector-only retrieval (rejected because exact keyword, temporal, and entity signals are critical for precision and provenance).
 
+## D-012 — Multi-Step Agent Reasoning, Grounded MAAYA Insight, Opposition with Concrete Metrics, and Mode-Aware Policies
+- Date: 2026-10-20   - Phase: 5   - Status: accepted
+- Decision: Implemented `packages/agent` multi-step reasoning protocol adhering to the MAAYA Loop (`UNDERSTAND → REASON → CHALLENGE → PLAN`). The reasoning pipeline decomposes requests into intent classification, assumption extraction, risk analysis, and uncertainty calibration. Key architectural choices include:
+  1. Evidence-Based Opposition: For high-stakes or risky decisions in `work` mode (e.g. "start another project"), MAAYA opposes the proposal citing real operational metrics (e.g. "3 active projects, 2 overdue follow-ups, pending receivables") and challenges weak assumptions, rather than offering vague skepticism.
+  2. Grounded MAAYA Insight: Non-obvious patterns (dependency bottlenecks, architectural inconsistencies, overdue debt) are surfaced only when strictly grounded in retrieved evidence from persistent memory or knowledge base, and must include traceable evidence citations (`evidenceCitations`). Ungrounded queries emit zero insight filler.
+  3. Mode-Aware Policies:
+     - `work`: Opposition is ON, MAAYA Insight is ON, Tutor check is OFF.
+     - `personal`: Opposition is OFF (unless explicitly forced), MAAYA Insight is OFF, Tutor check is OFF.
+     - `study`: Opposition is OFF (collaborative/pedagogical), MAAYA Insight is OFF, Tutor check is ON (Socratic inquiries, flags unsupported assertions and conceptual misconceptions).
+  4. Conditional Critic: The critic pass is invoked only when uncertainty is high (confidence < 0.5) or decisions carry high stakes (financial, deletion, irreversible commitments). Simple factual questions fast-path short-circuit and completely bypass the planner, critic, and opposition.
+- Why: MAAYA must act as an opinionated, evidence-driven Chief of Staff in work mode, a respectful companion in personal mode, and a Socratic mentor in study mode. Sycophantic "yes-man" behavior or ungrounded criticism degrades user trust.
+- Alternatives considered: Running the full Critic and Planner on every interaction (rejected to preserve low latency on simple conversational queries); generic LLM prompt-based opposition without concrete numbers or evidence citations (rejected because criticism without verified facts is annoying and unhelpful).
+
