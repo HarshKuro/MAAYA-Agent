@@ -32,7 +32,7 @@ export class MaayaInsightGenerator {
         title: 'Bottleneck Precedence Warning',
         summary: `You are optimizing the presentation layer while a foundational dependency remains unresolved. Evidence indicates: "${blockerItem.content.trim()}"`,
         recommendation: 'Complete the blocking dependency before investing effort into the UI polish.',
-        evidenceCitations: [`[${blockerItem.sourceType}:${blockerItem.domain}] ${blockerItem.content}`],
+        evidenceCitations: [blockerItem.id, `[${blockerItem.sourceType}:${blockerItem.domain}] ${blockerItem.content}`].filter(Boolean) as string[],
         confidence: 0.92,
       };
     }
@@ -57,7 +57,7 @@ export class MaayaInsightGenerator {
           title: 'Architectural Inconsistency Detected',
           summary: `Current proposal directly conflicts with an established architectural decision: "${decisionItem.content.trim()}"`,
           recommendation: 'Review existing architectural decision before introducing conflicting technologies.',
-          evidenceCitations: [`[${decisionItem.sourceType}:${decisionItem.domain}] ${decisionItem.content}`],
+          evidenceCitations: [decisionItem.id, `[${decisionItem.sourceType}:${decisionItem.domain}] ${decisionItem.content}`].filter(Boolean) as string[],
           confidence: 0.88,
         };
       }
@@ -73,7 +73,7 @@ export class MaayaInsightGenerator {
         title: 'Unresolved Operational Debt',
         summary: `Expansion proposal is compromised by overdue obligations: "${overdueItem.content.trim()}"`,
         recommendation: 'Clear existing overdue commitments before taking on new scope.',
-        evidenceCitations: [`[${overdueItem.sourceType}:${overdueItem.domain}] ${overdueItem.content}`],
+        evidenceCitations: [overdueItem.id, `[${overdueItem.sourceType}:${overdueItem.domain}] ${overdueItem.content}`].filter(Boolean) as string[],
         confidence: 0.85,
       };
     }
