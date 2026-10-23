@@ -21,6 +21,7 @@ import {
   HybridRetriever,
 } from '@maaya/rag';
 import { AgentReasoningStage } from '@maaya/agent';
+import { BusinessContextService } from '@maaya/business';
 
 // Load .env
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -696,6 +697,152 @@ program
   .option('-l, --limit <limit>', 'Maximum results to return', '5')
   .option('--max-tokens <tokens>', 'Maximum token budget', '2048')
   .action(handleRagSearch);
+
+// ==========================================
+// Business OS Subcommands (Phase 6)
+// ==========================================
+program
+  .command('clients')
+  .description('Manage and view business clients')
+  .option('-s, --status <status>', 'Filter by client status (active|prospect|archived)')
+  .option('-m, --mode <mode>', 'Session mode (must be work)', 'work')
+  .action(async (options) => {
+    try {
+      const biz = new BusinessContextService(getPool());
+      const clients = await biz.getClients(options.mode);
+      const filtered = options.status ? clients.filter((c) => c.status === options.status) : clients;
+
+      console.log(`\n🏢 Business Clients (${filtered.length}):`);
+      if (filtered.length === 0) {
+        console.log('   (No clients registered)\n');
+        return;
+      }
+
+      for (const c of filtered) {
+        const latestReq = await biz.clients.getLatestRequirementForClient(c.id);
+        console.log(`• ${c.name} [${c.status.toUpperCase()}]${c.company ? ` - ${c.company}` : ''}`);
+        if (c.email || c.phone) console.log(`  Contact: ${[c.email, c.phone].filter(Boolean).join(' | ')}`);
+        if (latestReq) {
+          console.log(`  Last Requirement: "${latestReq.title}" [${latestReq.status}] (${latestReq.createdAt.toLocaleDateString()})`);
+        }
+      }
+      console.log();
+    } catch (err: any) {
+      console.error(`\n❌ Error: ${err.message}\n`);
+      process.exit(1);
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('projects')
+  .description('Manage and view business projects and task dependencies')
+  .option('-s, --status <status>', 'Filter by project status (planning|active|paused|completed|cancelled)')
+  .option('-m, --mode <mode>', 'Session mode (must be work)', 'work')
+  .action(async (options) => {
+    try {
+      const biz = new BusinessContextService(getPool());
+      const projects = await biz.getProjects(options.mode);
+      const filtered = options.status ? projects.filter((p) => p.status === options.status) : projects;
+      const blockers = await biz.projects.getBlockingTasks();
+
+      console.log(`\n📁 Business Projects (${filtered.length}):`);
+      if (filtered.length === 0) {
+        console.log('   (No projects found)\n');
+        return;
+      }
+
+      for (const p of filtered) {
+        const projectBlockers = blockers.filter((b) => b.projectId === p.id);
+        console.log(`• ${p.name} [${p.status.toUpperCase()}]${p.budget ? ` - Budget: ₹${p.budget.toLocaleString('en-IN')}` : ''}`);
+        if (p.overview) console.log(`  Overview: ${p.overview}`);
+        if (p.deadline) console.log(`  Deadline: ${p.deadline.toLocaleDateString()}`);
+        if (projectBlockers.length > 0) {
+          console.log(`  ⚠️  Blocking Tasks (${projectBlockers.length}):`);
+          for (const b of projectBlockers) {
+            console.log(`     - [${b.priority.toUpperCase()}] ${b.title} (Status: ${b.status})`);
+          }
+        }
+      }
+      console.log();
+    } catch (err: any) {
+      console.error(`\n❌ Error: ${err.message}\n`);
+      process.exit(1);
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('money')
+  .description('View financial overview, receivables, and payables')
+  .option('-m, --mode <mode>', 'Session mode (must be work)', 'work')
+  .action(async (options) => {
+    try {
+      const biz = new BusinessContextService(getPool());
+      const summary = await biz.getFinancialSummary(options.mode);
+      const overdues = await biz.finance.getOverdueReceivables();
+
+      console.log('\n💰 Financial Overview:');
+      console.log(`   Total Receivables:   ₹${summary.totalReceivables.toLocaleString('en-IN')}`);
+      console.log(`   Pending Receivables: ₹${summary.pendingReceivables.toLocaleString('en-IN')}`);
+      console.log(`   Overdue Receivables: ₹${summary.overdueReceivables.toLocaleString('en-IN')} (${overdues.length} items)`);
+      console.log(`   Paid Receivables:    ₹${summary.paidReceivables.toLocaleString('en-IN')}`);
+      console.log(`   Total Payables:      ₹${summary.totalPayables.toLocaleString('en-IN')}`);
+      console.log(`   Net Position:        ₹${summary.netCashFlow.toLocaleString('en-IN')}`);
+      if (summary.unconfirmedCount > 0) {
+        console.log(`   ⚠️  Pending Confirmation: ${summary.unconfirmedCount} transactions require confirmation`);
+      }
+
+      if (overdues.length > 0) {
+        console.log('\n⚠️  Overdue Receivables:');
+        for (const r of overdues) {
+          console.log(`   • ₹${r.amount.toLocaleString('en-IN')} - ${r.title} (Due: ${r.dueDate.toLocaleDateString()})`);
+        }
+      }
+      console.log();
+    } catch (err: any) {
+      console.error(`\n❌ Error: ${err.message}\n`);
+      process.exit(1);
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('commitments')
+  .description('Track pending, overdue, and fulfilled commitments')
+  .option('--overdue', 'Show only overdue commitments')
+  .option('-m, --mode <mode>', 'Session mode (must be work)', 'work')
+  .action(async (options) => {
+    try {
+      const biz = new BusinessContextService(getPool());
+      let comms = await biz.getCommitments(options.mode);
+      if (options.overdue) {
+        comms = await biz.commitments.getOverdueCommitments();
+      }
+
+      console.log(`\n🤝 Commitments (${comms.length}):`);
+      if (comms.length === 0) {
+        console.log('   (No commitments found)\n');
+        return;
+      }
+
+      for (const c of comms) {
+        const isOverdue = c.status === 'pending' && new Date(c.dueAt).getTime() < Date.now();
+        const tag = isOverdue ? '⚠️ OVERDUE' : c.status.toUpperCase();
+        console.log(`• [${tag}] "${c.action}"${c.person ? ` (Person: ${c.person})` : ''}`);
+        console.log(`  Due: ${c.dueAt.toLocaleString()}`);
+      }
+      console.log();
+    } catch (err: any) {
+      console.error(`\n❌ Error: ${err.message}\n`);
+      process.exit(1);
+    } finally {
+      await closePool();
+    }
+  });
 
 program.parse(process.argv);
 

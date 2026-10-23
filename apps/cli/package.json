@@ -17,6 +17,7 @@
     "@maaya/memory": "*",
     "@maaya/rag": "*",
     "@maaya/agent": "*",
+    "@maaya/business": "*",
     "commander": "^12.1.0"
   }
 }
