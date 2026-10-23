@@ -16,7 +16,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 3 | Persistent memory | COMPLETE | 2026-10-18 | tag: phase-3-complete |
 | 4 | Hybrid RAG | COMPLETE | 2026-10-19 | tag: phase-4-complete |
 | 5 | Reasoning & opposition | COMPLETE | 2026-10-20 | tag: phase-5-complete |
-| 6 | Business OS | NOT_STARTED | — | — |
+| 6 | Business OS | IN_PROGRESS | 2026-10-23 | — |
 | 7 | Tools & permissions | NOT_STARTED | — | — |
 | 8 | Modes, capture, review, Obsidian, study | NOT_STARTED | — | — |
 | 9 | CLI experience | NOT_STARTED | — | — |
