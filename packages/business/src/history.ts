@@ -5,7 +5,7 @@ import { BusinessEntityType, EntityStatusHistory } from './types.js';
 export interface RecordStatusChangeInput {
   entityId: string;
   entityType: BusinessEntityType;
-  oldStatus: string;
+  oldStatus?: string;
   newStatus: string;
   reason?: string;
   actor?: string;
@@ -19,6 +19,10 @@ export class StatusHistoryLogger {
     this.pool = pool || getPool();
   }
 
+  async logChange(input: RecordStatusChangeInput): Promise<EntityStatusHistory> {
+    return this.recordStatusChange(input);
+  }
+
   /**
    * Log an immutable, timestamped status transition for any business entity.
    */
@@ -26,6 +30,7 @@ export class StatusHistoryLogger {
     const id = `hist_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const changedAt = input.changedAt || new Date();
     const actor = input.actor || 'system';
+    const oldStatus = input.oldStatus || 'none';
 
     const sql = `
       INSERT INTO entity_status_history (
@@ -38,7 +43,7 @@ export class StatusHistoryLogger {
       id,
       input.entityId,
       input.entityType,
-      input.oldStatus,
+      oldStatus,
       input.newStatus,
       input.reason || null,
       changedAt,
