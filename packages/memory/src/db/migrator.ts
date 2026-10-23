@@ -1,6 +1,7 @@
 import pg from 'pg';
 import * as m001 from './migrations/001_initial.js';
 import * as m002 from './migrations/002_knowledge_base.js';
+import * as m003 from './migrations/003_business_os.js';
 
 export interface Migration {
   version: string;
@@ -24,6 +25,11 @@ export const MIGRATIONS: Migration[] = [
     version: m002.version,
     up: m002.up,
     down: m002.down,
+  },
+  {
+    version: m003.version,
+    up: m003.up,
+    down: m003.down,
   },
 ];
 
