@@ -9,3 +9,4 @@ export * from './commitments.js';
 export * from './finance.js';
 export * from './extractor.js';
 export * from './metrics.js';
+export * from './service.js';
