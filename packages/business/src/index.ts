@@ -4,3 +4,4 @@
 export * from './types.js';
 export * from './history.js';
 export * from './clients.js';
+export * from './projects.js';
