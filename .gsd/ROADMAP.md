@@ -6,7 +6,7 @@ updated: 2026-10-16T14:40:00Z
 
 # Roadmap
 
-> **Current Phase:** 6 - Business Operating System
+> **Current Phase:** 7 - Tools & Permissions
 > **Status:** ready_to_plan
 
 ## Must-Haves (from SPEC)
@@ -16,7 +16,7 @@ updated: 2026-10-16T14:40:00Z
 - [x] PostgreSQL 16 + pgvector persistent memory with domain scoping
 - [x] Hybrid vector + BM25 RAG with reciprocal rank fusion
 - [x] Agent reasoning pipeline, MAAYA Insight, and decision opposition
-- [ ] Business OS (CRM, tasks, commitments, receivables)
+- [x] Business OS (CRM, tasks, commitments, receivables)
 - [ ] Host tools (filesystem, terminal) with strict permission gating
 - [ ] Triple modes (`work`, `personal`, `study`) and one-way Obsidian export
 - [ ] Native voice companion (STT/TTS)
@@ -93,10 +93,16 @@ updated: 2026-10-16T14:40:00Z
 ---
 
 ### Phase 6: Business Operating System
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Implement lightweight personal CRM, project/task tracking, receivables ledger, and commitment engine.
 **Prompt:** `prompts/phase-06-business-context.md`
 **Depends on:** Phase 5
+
+**Plans:**
+- [x] Plan 6.1: Domain models, migration 003, and timestamped status history logger
+- [x] Plan 6.2: Client/Requirement, Project/Task dependency graph, and Commitment overdue repositories
+- [x] Plan 6.3: Finance repository with ambiguous confirmation, Hinglish NL extractor, and metrics bridge
+- [x] Plan 6.4: CLI commands (`clients`, `projects`, `money`, `commitments`), mode isolation, and test suite
 
 ---
 

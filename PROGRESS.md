@@ -16,7 +16,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 3 | Persistent memory | COMPLETE | 2026-10-18 | tag: phase-3-complete |
 | 4 | Hybrid RAG | COMPLETE | 2026-10-19 | tag: phase-4-complete |
 | 5 | Reasoning & opposition | COMPLETE | 2026-10-20 | tag: phase-5-complete |
-| 6 | Business OS | IN_PROGRESS | 2026-10-23 | — |
+| 6 | Business OS | COMPLETE | 2026-10-23 | tag: phase-6-complete |
 | 7 | Tools & permissions | NOT_STARTED | — | — |
 | 8 | Modes, capture, review, Obsidian, study | NOT_STARTED | — | — |
 | 9 | CLI experience | NOT_STARTED | — | — |
@@ -397,20 +397,68 @@ Prompt: `prompts/phase-06-business-context.md`
 
 ### Definition of Done
 
-- [ ] The Rahul/APK-style extraction example works end-to-end, including the confirmation step for ambiguous amounts.
-- [ ] "What was Client X's last requirement?" is answerable from stored context.
-- [ ] Overdue receivables and blocking tasks are queryable and correctly feed Phase 5's reasoning/insight.
-- [ ] All business entities are `work`-domain and not retrievable from `personal`/`study` sessions (test)
-- [ ] Status-change history is recorded with timestamps for commitments, receivables, tasks and projects (test)
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] The Rahul/APK-style extraction example works end-to-end, including the confirmation step for ambiguous amounts. (Verified in `tests/phase6-business.test.mjs:test 1 & 2` and `packages/business/src/extractor.ts`)
+- [x] "What was Client X's last requirement?" is answerable from stored context. (Verified in `tests/phase6-business.test.mjs:test 3` and `clientRepo.getLatestRequirementForClient`)
+- [x] Overdue receivables and blocking tasks are queryable and correctly feed Phase 5's reasoning/insight. (Verified in `tests/phase6-business.test.mjs:test 4 & 9` and `BusinessMetricsProvider`)
+- [x] All business entities are `work`-domain and not retrievable from `personal`/`study` sessions (test) (Verified in `tests/phase6-business.test.mjs:test 7` throwing `BusinessDomainAccessError`)
+- [x] Status-change history is recorded with timestamps for commitments, receivables, tasks and projects (test) (Verified in `tests/phase6-business.test.mjs:test 8` and `StatusHistoryLogger`)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 54/54 tests passing across all 6 phases + smoke tests)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: 13 atomic conventional commits pushed to `phase/6-business-context`, `.env` gitignored)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-013`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `packages/business`:
+  - `types.ts`: Domain models and types for `Client`, `Project`, `Milestone`, `Task`, `Requirement`, `Commitment`, `Receivable`, `Payable`, `Invoice`, `EntityStatusHistory`, `ExtractedEntityCandidate`, and `BusinessOperationalMetrics`.
+  - `history.ts`: `StatusHistoryLogger` tracking timestamped status transitions (`entity_id`, `entity_type`, `old_status`, `new_status`, `reason`, `changed_at`, `actor`) for auditing and Phase 12 weekly/monthly reviews.
+  - `clients.ts`: `ClientRepository` supporting client CRUD, status management, requirement creation, and instant retrieval of a client's latest requirement ("What was Client X's last requirement?").
+  - `projects.ts`: `ProjectRepository` managing projects, milestones, tasks, and an automated task dependency graph (`blocked_by` check and auto-unblocking when dependency completes).
+  - `commitments.ts`: `CommitmentRepository` managing commitments, due dates, automated overdue detection (`getOverdueCommitments`), and batch marking overdue commitments as missed.
+  - `finance.ts`: `FinanceRepository` handling receivables and payables with explicit confirmation flow for ambiguous financial statements (`is_confirmed: false`), overdue receivables calculation, and financial position summaries.
+  - `extractor.ts`: `NaturalLanguageEntityExtractor` parsing English and code-switched Hinglish (e.g., `"Rahul ko kal call karna hai aur website ka remaining 15k payment bhi discuss karna hai"`), resolving relative dates (`kal` -> tomorrow), extracting amounts, and flagging conversational payment discussions with `isFinancialAmbiguous: true` and confirmation prompts.
+  - `metrics.ts`: `BusinessMetricsProvider` computing live operational metrics (`activeProjects`, `overdueFollowUps`, `overdueReceivables`, `blockingTasksCount`) via SQL, directly feeding Phase 5's `AgentReasoningStage` and `AssumptionRiskAnalyzer`.
+  - `service.ts`: `BusinessContextService` providing strict domain-scoped access control, throwing `BusinessDomainAccessError` if accessed outside `work` mode.
+  - `index.ts`: Package entry point cleanly exporting all business repositories, models, and services.
+- `packages/memory/src/db/migrations/003_business_os.ts`: Migration creating `clients`, `projects`, `milestones`, `tasks`, `requirements`, `commitments`, `receivables`, `payables`, `invoices`, and `entity_status_history` tables with strict check constraints and performance indexes.
+- `apps/cli/src/index.ts`: Added CLI commands:
+  - `maaya clients`: List clients and their latest requirements.
+  - `maaya projects`: List projects and active blocking tasks.
+  - `maaya money`: Display financial overview (receivables, payables, net position, unconfirmed count).
+  - `maaya commitments`: Track pending and overdue commitments.
+- `tests/phase6-business.test.mjs`: Comprehensive test suite verifying all Phase 6 DoD requirements.
+- Decision `D-013` in `DECISIONS.md`.
+
+**What changed:**
+- `packages/memory/src/db/migrator.ts`: Registered migration `003_business_os`.
+- Root `package.json`: Updated `build` script to include `packages/business/tsconfig.json`.
+- `apps/cli/package.json`: Added `@maaya/business: "*"` dependency.
+
+**Verification Results:**
+- `npm test`: 54/54 tests pass across smoke, Phase 1, Phase 2, Phase 3, Phase 4, Phase 5, and Phase 6.
+- `npm run typecheck`: 0 errors.
+- `npm run lint`: 0 errors.
+- `node scripts/phase-status.mjs`: Migration 003 applied; database schema in sync.
+- CLI verification:
+  - `node apps/cli/dist/index.js clients`: Lists registered clients with their latest requirements.
+  - `node apps/cli/dist/index.js projects`: Lists projects and detects blocking tasks.
+  - `node apps/cli/dist/index.js money`: Outputs financial summary and unconfirmed transaction alerts.
+  - `node apps/cli/dist/index.js commitments`: Shows pending and overdue commitments.
+
+**How to run:**
+- View clients: `node apps/cli/dist/index.js clients --mode work`
+- View projects: `node apps/cli/dist/index.js projects --mode work`
+- View finances: `node apps/cli/dist/index.js money --mode work`
+- View commitments: `node apps/cli/dist/index.js commitments --mode work`
+- View overdue commitments: `node apps/cli/dist/index.js commitments --overdue --mode work`
+- Run test suite: `npm test`
+- Typecheck: `npm run typecheck`
+- Lint: `npm run lint`
+
+**Next Phase (Phase 7):**
+- Implement `packages/tools`: Tool execution engine with strict capability-based permissions, confirmation on destructive actions, permission gating (`work` vs `personal`), and audit logging.
 
 ---
 
