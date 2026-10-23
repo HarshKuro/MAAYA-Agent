@@ -6,3 +6,4 @@ export * from './history.js';
 export * from './clients.js';
 export * from './projects.js';
 export * from './commitments.js';
+export * from './finance.js';
