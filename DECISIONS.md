@@ -99,3 +99,25 @@ Format:
 - Why: Operating agents need accurate, queryable business facts. Unconfirmed financial data corrupts financial posture, while unmonitored dependencies and past-due commitments lead to dropped client balls. Keeping business queries fast and plain SQL ensures responsiveness without LLM token waste.
 - Alternatives considered: Building a full double-entry ledger (rejected as excessive scope; MAAYA needs decision-oriented operational summaries, not bookkeeping software); storing dependencies in memory graph only (rejected because persistent relations in PostgreSQL survive restarts and are directly indexable).
 
+## D-014 — Host Tools Architecture, Three-Tier Permission Engine with Hard Floors, Interactive Confirmation Hook, and Durable Redacted Audit Logging
+- Date: 2026-10-25   - Phase: 7   - Status: accepted
+- Decision: Implemented `packages/security` and `packages/tools` as MAAYA's capability execution and security governance system:
+  1. Three-Tier Permission Policy with Non-Negotiable Hard Floors:
+     - Operations are classified into `AUTO`, `ASK`, `ALWAYS_ASK`, and `DENIED`.
+     - Destructive operations (`delete_file`, `filesystem.delete`, or any tool exposing `DELETE` capability) are governed by an unmodifiable hard floor (`ALWAYS_ASK`). Any attempt to reconfigure hard-floor operations to `AUTO` throws a `SecurityViolation`. Hard floors can never be lowered by policy or model output.
+  2. Mode-Aware Capabilities (Narrowing-Only):
+     - `personal` mode strictly denies business tools (`business.*`, `clients.*`, `projects.*`, `finance.*`, `commitments.*`) and any `FINANCIAL` capability with `ModePolicyViolation`.
+     - `study` mode denies `terminal.execute` and restricts filesystem modifications to designated study folders/notes.
+     - `work` mode permits all tools subject to standard policy.
+     - Modes can only narrow permissions; they never widen hard floors.
+  3. Interactive Confirmation Prompt Flow:
+     - The PermissionEngine sits strictly between tool selection and execution and cannot be bypassed. When an operation requires confirmation (`ASK` / `ALWAYS_ASK`), execution pauses and surfaces a rich confirmation prompt (including tool name, risk level, permission classes, active mode, and parameters) via an asynchronous `ConfirmationHandler` hook (implemented in CLI, designed to support Voice in Phase 10 without Core modification).
+  4. Durable Audit Trail with Secret Redaction:
+     - Every tool execution (whether approved, auto, or denied) writes an immutable record to PostgreSQL `tool_audit_log` with `tool_name`, `arguments`, `permission_classes`, `user_approval`, `status`, `active_mode`, `result`, `error`, `execution_time_ms`, and `created_at`.
+     - Raw arguments and results pass through `sanitizeSecrets`, which strips API keys (`sk-`, `ghp_`, Bearer tokens) and credential parameters (`password`, `token`, `secret`) to ensure plaintext secrets are never written to disk or database.
+  5. Core Runtime Integration:
+     - Wired the 4-stage tool lifecycle (`Tool Selection → Permission Check → Tool Execution → Observation`) into `packages/core`. Tool results are converted into structured observations and injected into the prompt context for model awareness.
+- Why: Allowing LLMs unrestricted system access is hazardous. Giving MAAYA tools requires deterministic capability sandboxing, human-in-the-loop gates for side-effects, and complete audit provenance.
+- Alternatives considered: Letting the model decide whether to confirm actions (rejected because prompt injection or model hallucination could bypass security); storing audit logs in plain text files (rejected in favor of queryable PostgreSQL records indexable by tool, status, mode, and time).
+
+

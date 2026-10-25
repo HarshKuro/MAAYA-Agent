@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-24T00:48:00Z
+updated: 2026-10-25T17:03:00Z
 ---
 
 # Project State
@@ -7,35 +7,42 @@ updated: 2026-10-24T00:48:00Z
 ## Current Position
 
 **Milestone:** MVP
-**Phase:** 6 - Business Operating System
+**Phase:** 7 - Tools & Permissions
 **Status:** complete
 **Plan:** Complete
 
 ## Last Action
 
-- Phase 6 completed, empirically verified with 54 passing tests, and tagged `phase-6-complete`.
-- Created `packages/business`:
-  - `types.ts`: Domain models for clients, projects, milestones, tasks, requirements, commitments, receivables, payables, invoices, status history, and operational metrics.
-  - `history.ts`: `StatusHistoryLogger` recording immutable timestamped status transitions for auditing and Phase 12 review generation.
-  - `clients.ts`: `ClientRepository` supporting client and requirement CRUD, and instant retrieval of a client's latest requirement ("What was Client X's last requirement?").
-  - `projects.ts`: `ProjectRepository` managing projects, milestones, tasks, and task dependency graph with automated unblocking when dependencies are completed.
-  - `commitments.ts`: `CommitmentRepository` with automated overdue detection (`getOverdueCommitments`) and marking missed commitments.
-  - `finance.ts`: `FinanceRepository` managing receivables/payables with explicit confirmation flow for ambiguous financial statements, overdue receivables calculations, and financial position summaries.
-  - `extractor.ts`: `NaturalLanguageEntityExtractor` parsing English and code-switched Hinglish (Rahul / APK examples), resolving relative dates, extracting amounts, and flagging ambiguous conversational figures with confirmation prompts.
-  - `metrics.ts`: `BusinessMetricsProvider` computing live operational metrics (`activeProjects`, `overdueFollowUps`, `overdueReceivables`, `blockingTasksCount`) via SQL, directly feeding Phase 5's `AgentReasoningStage` and `AssumptionRiskAnalyzer`.
-  - `service.ts`: `BusinessContextService` providing strict domain-scoped access control, throwing `BusinessDomainAccessError` outside `work` mode.
-- Created PostgreSQL migration `003_business_os` in `packages/memory/src/db/migrations/003_business_os.ts` with domain checks and indexes.
-- Added CLI commands in `apps/cli`: `maaya clients`, `maaya projects`, `maaya money`, `maaya commitments`.
-- Added comprehensive test suite `tests/phase6-business.test.mjs` verifying all 9 DoD requirements.
+- Phase 7 completed, empirically verified with 63 passing tests, and tagged `phase-7-complete`.
+- Created `packages/security`:
+  - `types.ts`: `PermissionClass`, `PolicyAction`, `RiskLevel`, `ToolPermissionRule`, `PermissionCheckRequest`, `PermissionEvaluation`, `ConfirmationRequest`, `ConfirmationHandler`, `ToolAuditRecord`, `SecurityViolation`, `ModePolicyViolation`.
+  - `engine.ts`: `PermissionEngine` with three-tier policy (`AUTO`, `ASK`, `ALWAYS_ASK`, `DENIED`), `DEFAULT_TOOL_RULES`, hard-floor enforcement (`delete_file`, `filesystem.delete`, `DELETE` class cannot be set to `AUTO`), mode narrowing (`personal` denies business tools, `study` denies terminal execution and out-of-bounds writes), confirmation prompt generator, and `enforcePermission`.
+  - `audit.ts`: `ToolAuditLogger` with durable PostgreSQL logging to `tool_audit_log`, `sanitizeSecrets` redacting passwords, tokens, API keys, and Bearer patterns, query methods (`getRecentLogs`, `getLogsByTool`, `getAuditSummary`).
+  - `index.ts`: Public security API export.
+- Created `packages/tools`:
+  - `types.ts`: `MaayaTool`, `ExecutionContext`, `ToolResult`, `JSONSchema`.
+  - `registry.ts`: `ToolRegistry` with mandatory `PermissionEngine` authorization gating and `ToolAuditLogger` logging on every execution.
+  - `filesystem.ts`: `FilesystemReadTool` (AUTO), `FilesystemWriteTool` (ASK), `FilesystemDeleteTool` (ALWAYS_ASK hard floor) with cross-platform path resolution and safe bounds.
+  - `terminal.ts`: `TerminalExecuteTool` running PowerShell on Windows and `/bin/sh` on Unix with timeoutMs and stdout/stderr capture.
+  - `git.ts`: `GitStatusTool` (AUTO), `GitCommitTool` (ASK), `GitPushTool` (ASK).
+  - `memory.ts`: `MemoryReadTool` (AUTO), `MemoryWriteTool` (AUTO/ASK).
+  - `index.ts`: `createDefaultToolRegistry` factory.
+- Created PostgreSQL migration `004_tool_audit_log` in `packages/memory/src/db/migrations/004_tool_audit_log.ts` with indexes on `tool_name`, `status`, `active_mode`, `created_at`.
+- Updated `packages/core`:
+  - `pipeline.ts`: Extended `PipelineContext` with `toolCalls`, `toolResults`, `observations`; implemented real `ToolSelectionStage`, `PermissionCheckStage`, `ToolExecutionStage`, and `ObservationStage`.
+  - `core.ts`: Added `toolRegistry` and `permissionEngine` options, wired real tool lifecycle stages into `runPipeline`, `handleMessage`, and `handleMessageStream`.
+- Updated `apps/cli`:
+  - Added dependencies `@maaya/security` and `@maaya/tools`, wired interactive CLI confirmation handler hook, added `maaya tools` and `maaya audit` CLI commands.
+- Added comprehensive test suite `tests/phase7-tools.test.mjs` verifying all 9 DoD requirements.
 - Clean typecheck (`npm run typecheck`) and clean lint (`npm run lint`).
-- Decision `D-013` recorded in `DECISIONS.md`.
+- Decision `D-014` recorded in `DECISIONS.md`.
 
 ## Next Steps
 
-1. Start Phase 7: Tools & Permissions (`prompts/phase-07-tools-permissions.md`).
-2. Run `node scripts/phase-status.mjs --require 6`.
-3. Run `node scripts/phase-status.mjs --start 7`.
-4. Switch to branch `phase/7-tools-permissions`.
+1. Start Phase 8: Modes, Capture, Memory Review, Obsidian & Study (`prompts/phase-08-modes-capture-obsidian-study.md`).
+2. Run `node scripts/phase-status.mjs --require 7`.
+3. Run `node scripts/phase-status.mjs --start 8`.
+4. Switch to branch `phase/8-modes-capture-obsidian-study`.
 
 ## Active Decisions
 
@@ -49,6 +56,7 @@ updated: 2026-10-24T00:48:00Z
 | D-011 | Four-source hybrid RAG with RRF, mode scoping, and context budgeting | 2026-10-19 | Phase 4+ |
 | D-012 | Multi-step agent reasoning, grounded MAAYA insight, opposition with concrete metrics, and mode-aware policies | 2026-10-20 | Phase 5+ |
 | D-013 | Business Operating System: domain isolation, confirmation step for ambiguous financials, task dependency graph, and status history audit trail | 2026-10-24 | Phase 6+ |
+| D-014 | Host Tools Architecture, Three-Tier Permission Engine with Hard Floors, Interactive Confirmation Hook, and Durable Redacted Audit Logging | 2026-10-25 | Phase 7+ |
 
 ## Blockers
 
@@ -60,5 +68,5 @@ None. PostgreSQL 16 + pgvector is healthy on port 5434.
 
 ## Session Context
 
-- Phases 0 through 6 are fully complete, tested, and verified.
-- Repository is ready for Phase 7 (Tools & Permissions).
+- Phases 0 through 7 are fully complete, tested, and verified.
+- Repository is ready for Phase 8 (Modes, Capture, Memory Review, Obsidian & Study).

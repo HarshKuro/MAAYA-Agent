@@ -17,7 +17,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 4 | Hybrid RAG | COMPLETE | 2026-10-19 | tag: phase-4-complete |
 | 5 | Reasoning & opposition | COMPLETE | 2026-10-20 | tag: phase-5-complete |
 | 6 | Business OS | COMPLETE | 2026-10-23 | tag: phase-6-complete |
-| 7 | Tools & permissions | IN_PROGRESS | 2026-10-25 | — |
+| 7 | Tools & permissions | COMPLETE | 2026-10-25 | tag: phase-7-complete |
 | 8 | Modes, capture, review, Obsidian, study | NOT_STARTED | — | — |
 | 9 | CLI experience | NOT_STARTED | — | — |
 | 10 | Voice | NOT_STARTED | — | — |
@@ -468,20 +468,59 @@ Prompt: `prompts/phase-07-tools-permissions.md`
 
 ### Definition of Done
 
-- [ ] A request that requires `filesystem.write` pauses for confirmation before writing.
-- [ ] A request that only needs `filesystem.read`/`git.status` completes without interrupting the user.
-- [ ] Every tool call, approved or denied, has a corresponding audit record.
-- [ ] Mode-aware permission defaults implemented and tested (personal denies business tools; study denies terminal execution)
-- [ ] Audit log entries include the active mode
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] A request that requires `filesystem.write` pauses for confirmation before writing. (Verified in `tests/phase7-tools.test.mjs:test 1` - file write pauses for confirmation, denied confirmation prevents writes, approved confirmation proceeds with write)
+- [x] A request that only needs `filesystem.read`/`git.status` completes without interrupting the user. (Verified in `tests/phase7-tools.test.mjs:test 2` - `filesystem.read` and `git.status` are AUTO policy and invoke 0 confirmations)
+- [x] Every tool call, approved or denied, has a corresponding audit record. (Verified in `tests/phase7-tools.test.mjs:test 4` and `test 6` - audit records persisted to PostgreSQL `tool_audit_log` with status and user approval)
+- [x] Mode-aware permission defaults implemented and tested (personal denies business tools; study denies terminal execution) (Verified in `tests/phase7-tools.test.mjs:test 5` - personal mode rejects business tools with ModePolicyViolation; study mode rejects terminal.execute and out-of-bounds writes)
+- [x] Audit log entries include the active mode (Verified in `tests/phase7-tools.test.mjs:test 4` and schema `tool_audit_log.active_mode`)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 63/63 tests pass across smoke, Phase 1, Phase 2, Phase 3, Phase 4, Phase 5, Phase 6, and Phase 7)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: 13+ commits on `phase/7-tools-permissions`, `.env` gitignored, secret sanitization verified)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-014`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `packages/security`:
+  - `types.ts`: `PermissionClass` (`READ`, `WRITE`, `EXECUTE`, `NETWORK`, `DELETE`, `FINANCIAL`, `COMMUNICATION`), `PolicyAction` (`AUTO`, `ASK`, `ALWAYS_ASK`, `DENIED`), `RiskLevel`, `UserApprovalStatus`, `AuditExecutionStatus`, `ToolPermissionRule`, `PermissionCheckRequest`, `PermissionEvaluation`, `ConfirmationRequest`, `ConfirmationHandler`, `ToolAuditRecord`, `SecurityViolation`, `ModePolicyViolation`.
+  - `engine.ts`: `PermissionEngine` with three-tier policy (`AUTO`, `ASK`, `ALWAYS_ASK`, `DENIED`), `DEFAULT_TOOL_RULES`, hard-floor enforcement (`delete_file`, `filesystem.delete`, `DELETE` class cannot be set to `AUTO`), mode narrowing (`personal` denies business tools, `study` denies terminal execution and out-of-bounds writes), confirmation prompt generator, and `enforcePermission`.
+  - `audit.ts`: `ToolAuditLogger` with durable PostgreSQL logging to `tool_audit_log`, `sanitizeSecrets` redacting passwords, tokens, API keys, and Bearer patterns, query methods (`getRecentLogs`, `getLogsByTool`, `getAuditSummary`).
+  - `index.ts`: Public security API export.
+- `packages/tools`:
+  - `types.ts`: `MaayaTool`, `ExecutionContext`, `ToolResult`, `JSONSchema`.
+  - `registry.ts`: `ToolRegistry` with mandatory `PermissionEngine` authorization gating and `ToolAuditLogger` logging on every execution.
+  - `filesystem.ts`: `FilesystemReadTool` (AUTO), `FilesystemWriteTool` (ASK), `FilesystemDeleteTool` (ALWAYS_ASK hard floor) with cross-platform path resolution and safe bounds.
+  - `terminal.ts`: `TerminalExecuteTool` running PowerShell on Windows and `/bin/sh` on Unix with timeoutMs and stdout/stderr capture.
+  - `git.ts`: `GitStatusTool` (AUTO), `GitCommitTool` (ASK), `GitPushTool` (ASK).
+  - `memory.ts`: `MemoryReadTool` (AUTO), `MemoryWriteTool` (AUTO/ASK).
+  - `index.ts`: `createDefaultToolRegistry` factory.
+- `packages/memory/src/db/migrations/004_tool_audit_log.ts`: PostgreSQL migration creating `tool_audit_log` table with indexes on `tool_name`, `status`, `active_mode`, `created_at`.
+- `tests/phase7-tools.test.mjs`: Test suite with 9 rigorous tests validating all DoD items.
+- Decision `D-014` in `DECISIONS.md`.
+
+**What changed:**
+- `packages/core/src/pipeline.ts`: Extended `PipelineContext` with `toolCalls`, `toolResults`, `observations`; implemented real `ToolSelectionStage`, `PermissionCheckStage`, `ToolExecutionStage`, and `ObservationStage`.
+- `packages/core/src/core.ts`: Added `toolRegistry` and `permissionEngine` options, wired real tool lifecycle stages into `runPipeline`, `handleMessage`, and `handleMessageStream`.
+- `apps/cli/package.json` & `apps/cli/src/index.ts`: Added dependencies `@maaya/security` and `@maaya/tools`, wired interactive CLI confirmation handler hook, added `maaya tools` and `maaya audit` CLI commands.
+
+**Verification Results:**
+- `npm test`: 63/63 tests pass across smoke, Phase 1, Phase 2, Phase 3, Phase 4, Phase 5, Phase 6, and Phase 7.
+- `npm run typecheck`: 0 errors.
+- `npm run lint`: 0 errors.
+- CLI verification:
+  - `node apps/cli/dist/index.js tools`: Displays all 9 registered host tools, risk levels, and permission classes.
+  - `node apps/cli/dist/index.js audit`: Queries and prints durable audit records from PostgreSQL.
+
+**How to run:**
+- View registered tools: `node apps/cli/dist/index.js tools`
+- View audit log: `node apps/cli/dist/index.js audit`
+- Run test suite: `npm test`
+- Typecheck: `npm run typecheck`
+- Lint: `npm run lint`
+
+**Next Phase (Phase 8):**
+- Implement `Phase 8`: Modes, capture, memory review, Obsidian sync, and study mode (`prompts/phase-08-modes-capture-obsidian-study.md`).
 
 ---
 
