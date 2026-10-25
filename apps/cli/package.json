@@ -18,6 +18,8 @@
     "@maaya/rag": "*",
     "@maaya/agent": "*",
     "@maaya/business": "*",
+    "@maaya/security": "*",
+    "@maaya/tools": "*",
     "commander": "^12.1.0"
   }
 }

@@ -22,6 +22,8 @@ import {
 } from '@maaya/rag';
 import { AgentReasoningStage } from '@maaya/agent';
 import { BusinessContextService } from '@maaya/business';
+import { PermissionEngine, ToolAuditLogger } from '@maaya/security';
+import { createDefaultToolRegistry } from '@maaya/tools';
 
 // Load .env
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -41,11 +43,39 @@ const reasoningEngine = new AgentReasoningStage({
   hybridRetriever,
 });
 
+const auditLogger = new ToolAuditLogger(getPool());
+const permissionEngine = new PermissionEngine({
+  confirmationHandler: async (req) => {
+    const rl = readline.createInterface({ input, output });
+    console.log('\n┌─────────────────────────────────────────────────────────────┐');
+    console.log('│ ⚠️  TOOL PERMISSION CONFIRMATION REQUIRED                    │');
+    console.log('├─────────────────────────────────────────────────────────────┤');
+    console.log(`│ Tool:        ${req.toolName}`);
+    console.log(`│ Risk Level:  ${req.riskLevel.toUpperCase()}`);
+    console.log(`│ Permissions: ${req.permissionClasses.join(', ')}`);
+    console.log(`│ Mode:        ${req.activeMode}`);
+    if (req.parameters && Object.keys(req.parameters).length > 0) {
+      console.log(`│ Parameters:  ${JSON.stringify(req.parameters)}`);
+    }
+    console.log('└─────────────────────────────────────────────────────────────┘');
+    const answer = await rl.question('Proceed with execution? [y/N]: ');
+    rl.close();
+    return answer.trim().toLowerCase() === 'y' || answer.trim().toLowerCase() === 'yes';
+  },
+});
+
+const toolRegistry = createDefaultToolRegistry({
+  permissionEngine,
+  auditLogger,
+});
+
 const core = new MaayaCore({
   modelProvider: defaultProvider,
   memoryStore,
   hybridRetriever,
   reasoningEngine,
+  toolRegistry,
+  permissionEngine,
 });
 
 const program = new Command();
@@ -839,6 +869,66 @@ program
     } catch (err: any) {
       console.error(`\n❌ Error: ${err.message}\n`);
       process.exit(1);
+    } finally {
+      await closePool();
+    }
+  });
+
+// ==========================================
+// Tool & Security Commands (Phase 7)
+// ==========================================
+program
+  .command('tools')
+  .description('List all registered tools, descriptions, and permission levels')
+  .action(async () => {
+    const tools = toolRegistry.list();
+    console.log(`\n🛠️  Registered Tools (${tools.length}):`);
+    console.log('─'.repeat(80));
+    for (const t of tools) {
+      const riskBadge = t.riskLevel === 'high' ? '🔴 HIGH' : t.riskLevel === 'medium' ? '🟡 MED ' : '🟢 LOW ';
+      console.log(`• ${t.name.padEnd(20)} [${riskBadge}] [${t.permissions.join(', ')}]`);
+      console.log(`  ${t.description}`);
+    }
+    console.log('─'.repeat(80) + '\n');
+  });
+
+program
+  .command('audit')
+  .description('Inspect durable tool audit trail')
+  .option('-l, --limit <limit>', 'Maximum records to retrieve', '20')
+  .option('-t, --tool <name>', 'Filter by tool name')
+  .option('-m, --mode <mode>', 'Filter by mode')
+  .action(async (options) => {
+    try {
+      const limit = parseInt(options.limit || '20', 10);
+      const records = options.tool
+        ? await auditLogger.getLogsByTool(options.tool, limit)
+        : await auditLogger.getRecentLogs(limit);
+
+      const filtered = options.mode ? records.filter((r) => r.activeMode === options.mode) : records;
+
+      console.log(`\n📜 Tool Audit Trail (${filtered.length} entries):`);
+      console.log('─'.repeat(90));
+      if (filtered.length === 0) {
+        console.log('   (No audit logs found)\n');
+        return;
+      }
+
+      for (const r of filtered) {
+        const timeStr = r.timestamp ? new Date(r.timestamp).toISOString() : 'unknown';
+        const statusBadge = r.status === 'success' ? '✅ SUCCESS' : r.status === 'denied' ? '🛑 DENIED ' : '❌ FAILED ';
+        const appBadge = r.userApproval === 'auto' ? 'AUTO' : r.userApproval === 'granted' ? 'APPROVED' : 'DENIED';
+        console.log(`[${timeStr}] ${statusBadge} | ${r.toolName.padEnd(18)} | Mode: ${r.activeMode.padEnd(8)} | Approval: ${appBadge}`);
+        if (r.arguments && Object.keys(r.arguments).length > 0) {
+          console.log(`  Args:   ${JSON.stringify(r.arguments)}`);
+        }
+        if (r.error) {
+          console.log(`  Error:  ${r.error}`);
+        }
+      }
+      console.log('─'.repeat(90) + '\n');
+    } catch (err: any) {
+      console.error(`\n❌ Failed to query audit logs: ${err.message}\n`);
     } finally {
       await closePool();
     }
