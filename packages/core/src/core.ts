@@ -15,10 +15,13 @@ import {
   ToolSelectionStage,
   PermissionCheckStage,
   ToolExecutionStage,
+  ObservationStage,
   CriticStage,
   MemoryUpdateStage,
   HybridRetrieverLike,
   ReasoningEngineLike,
+  ToolRegistryLike,
+  PermissionEngineLike,
 } from './pipeline.js';
 
 export interface MaayaCoreOptions {
@@ -28,6 +31,8 @@ export interface MaayaCoreOptions {
   memoryStore?: MemoryStore;
   hybridRetriever?: HybridRetrieverLike;
   reasoningEngine?: ReasoningEngineLike;
+  toolRegistry?: ToolRegistryLike;
+  permissionEngine?: PermissionEngineLike;
 }
 
 export class MaayaCore extends EventEmitter {
@@ -41,9 +46,10 @@ export class MaayaCore extends EventEmitter {
   readonly memoryRetrievalStage: MemoryRetrievalStage;
   readonly contextBuilderStage: ContextBuilderStage;
   readonly planStage: PlanStage;
-  readonly toolSelectionStage = new ToolSelectionStage();
-  readonly permissionCheckStage = new PermissionCheckStage();
-  readonly toolExecutionStage = new ToolExecutionStage();
+  readonly toolSelectionStage: ToolSelectionStage;
+  readonly permissionCheckStage: PermissionCheckStage;
+  readonly toolExecutionStage: ToolExecutionStage;
+  readonly observationStage = new ObservationStage();
   readonly criticStage = new CriticStage();
   readonly memoryUpdateStage: MemoryUpdateStage;
 
@@ -55,6 +61,9 @@ export class MaayaCore extends EventEmitter {
     this.memoryRetrievalStage = new MemoryRetrievalStage(options.memoryStore);
     this.contextBuilderStage = new ContextBuilderStage(options.hybridRetriever);
     this.planStage = new PlanStage(options.reasoningEngine);
+    this.toolSelectionStage = new ToolSelectionStage(options.toolRegistry);
+    this.permissionCheckStage = new PermissionCheckStage(options.permissionEngine);
+    this.toolExecutionStage = new ToolExecutionStage(options.toolRegistry, options.permissionEngine);
     this.memoryUpdateStage = new MemoryUpdateStage(options.memoryStore);
 
     // Bubble session mode events
@@ -77,11 +86,22 @@ export class MaayaCore extends EventEmitter {
     return this.sessionManager.setMode(sessionId, mode);
   }
 
+  setToolRegistry(registry: ToolRegistryLike): void {
+    this.toolSelectionStage.setRegistry(registry);
+    this.toolExecutionStage.setRegistry(registry);
+  }
+
+  setPermissionEngine(engine: PermissionEngineLike): void {
+    this.permissionCheckStage.setEngine(engine);
+    this.toolExecutionStage.setEngine(engine);
+  }
+
   async runPipeline(
     rawInput: string,
     sessionId?: string,
     requestedMode?: Mode,
-    operationalMetrics?: Record<string, any>
+    operationalMetrics?: Record<string, any>,
+    initialToolCalls?: Array<{ name: string; params: unknown }>
   ): Promise<{ context: PipelineContext; prompt: string }> {
     const session = sessionId
       ? this.sessionManager.getOrCreateSession(sessionId, requestedMode || 'work')
@@ -100,6 +120,7 @@ export class MaayaCore extends EventEmitter {
       isSimple: false,
       retrievedMemory: [],
       builtContext: '',
+      toolCalls: initialToolCalls ? [...initialToolCalls] : undefined,
       operationalMetrics,
       executedStages: [],
     };
@@ -120,6 +141,7 @@ export class MaayaCore extends EventEmitter {
       await this.toolSelectionStage.execute(context);
       await this.permissionCheckStage.execute(context);
       await this.toolExecutionStage.execute(context);
+      await this.observationStage.execute(context);
       await this.criticStage.execute(context);
       if (context.reasoning) {
         this.emit('reasoning', context.reasoning, context);
@@ -145,9 +167,10 @@ export class MaayaCore extends EventEmitter {
     rawInput: string,
     sessionId?: string,
     requestedMode?: Mode,
-    operationalMetrics?: Record<string, any>
+    operationalMetrics?: Record<string, any>,
+    initialToolCalls?: Array<{ name: string; params: unknown }>
   ): Promise<{ response: string; context: PipelineContext }> {
-    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics);
+    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics, initialToolCalls);
     const provider = this.modelProvider as any;
 
     const systemPrompt = `You are MAAYA, an operating agent and proactive Chief of Staff.
@@ -192,9 +215,10 @@ Answer the user directly based on those facts. If the user asks about their proj
     rawInput: string,
     sessionId?: string,
     requestedMode?: Mode,
-    operationalMetrics?: Record<string, any>
+    operationalMetrics?: Record<string, any>,
+    initialToolCalls?: Array<{ name: string; params: unknown }>
   ): AsyncIterable<string> {
-    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics);
+    const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics, initialToolCalls);
     const provider = this.modelProvider as any;
 
     const systemPrompt = `You are MAAYA, an operating agent and proactive Chief of Staff.

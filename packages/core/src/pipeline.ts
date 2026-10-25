@@ -11,6 +11,8 @@ export interface PipelineContext {
   builtContext: string;
   plan?: string;
   toolCalls?: Array<{ name: string; params: unknown }>;
+  toolResults?: Array<{ name: string; result?: any; error?: string; success: boolean }>;
+  observations?: string[];
   criticism?: string;
   ragResult?: any;
   reasoning?: any;
@@ -375,21 +377,97 @@ export class PlanStage implements PipelineStage {
   }
 }
 
-// Stage 6: Tool Selection Stage (Stub for Phase 7)
+export interface ToolRegistryLike {
+  get(name: string): any;
+  has(name: string): boolean;
+  list(): any[];
+  execute(name: string, input: unknown, ctx: any): Promise<{ success: boolean; output?: any; error?: string }>;
+}
+
+export interface PermissionEngineLike {
+  requestPermission(req: any): Promise<{ granted: boolean; approval: string; reason?: string }>;
+}
+
+// Stage 6: Tool Selection Stage
 export class ToolSelectionStage implements PipelineStage {
   name = 'tool-selection';
+  private toolRegistry?: ToolRegistryLike;
 
-  async execute(context: PipelineContext): Promise<void> {
+  constructor(toolRegistry?: ToolRegistryLike) {
+    this.toolRegistry = toolRegistry;
+  }
+
+  setRegistry(toolRegistry: ToolRegistryLike): void {
+    this.toolRegistry = toolRegistry;
+  }
+
+  async execute(context: PipelineContext): Promise<Array<{ name: string; params: unknown }>> {
     if (context.isSimple) {
-      return;
+      return [];
     }
     context.executedStages.push(this.name);
+
+    if (!context.toolCalls) {
+      context.toolCalls = [];
+    }
+
+    if (context.toolCalls.length > 0) {
+      return context.toolCalls;
+    }
+
+    // Heuristic detection from normalizedText
+    const text = context.message.normalizedText.trim();
+
+    // Syntax: tool:<name> <json> or tool:<name>
+    const explicitMatch = text.match(/^tool:([a-zA-Z0-9_.-]+)(?:\s+(.*))?$/s);
+    if (explicitMatch) {
+      const toolName = explicitMatch[1];
+      const paramStr = (explicitMatch[2] || '').trim();
+      let params: unknown = {};
+      if (paramStr) {
+        try {
+          params = JSON.parse(paramStr);
+        } catch {
+          params = { input: paramStr };
+        }
+      }
+      context.toolCalls.push({ name: toolName, params });
+      return context.toolCalls;
+    }
+
+    // Common operational heuristics
+    if (/^(git\s+status|check\s+git\s+status)/i.test(text)) {
+      context.toolCalls.push({ name: 'git.status', params: {} });
+    } else if (/^(git\s+push)/i.test(text)) {
+      context.toolCalls.push({ name: 'git.push', params: {} });
+    }
+
+    const fsReadMatch = text.match(/^(?:read\s+file|cat|filesystem\.read)\s+([^\s]+)/i);
+    if (fsReadMatch) {
+      context.toolCalls.push({ name: 'filesystem.read', params: { path: fsReadMatch[1] } });
+    }
+
+    const fsDeleteMatch = text.match(/^(?:delete\s+file|rm|filesystem\.delete|delete_file)\s+([^\s]+)/i);
+    if (fsDeleteMatch) {
+      context.toolCalls.push({ name: 'filesystem.delete', params: { path: fsDeleteMatch[1] } });
+    }
+
+    return context.toolCalls;
   }
 }
 
-// Stage 7: Permission Check Stage (Stub for Phase 7)
+// Stage 7: Permission Check Stage
 export class PermissionCheckStage implements PipelineStage {
   name = 'permission-check';
+  private permissionEngine?: PermissionEngineLike;
+
+  constructor(permissionEngine?: PermissionEngineLike) {
+    this.permissionEngine = permissionEngine;
+  }
+
+  setEngine(permissionEngine: PermissionEngineLike): void {
+    this.permissionEngine = permissionEngine;
+  }
 
   async execute(context: PipelineContext): Promise<void> {
     if (context.isSimple) {
@@ -399,15 +477,96 @@ export class PermissionCheckStage implements PipelineStage {
   }
 }
 
-// Stage 8: Tool Execution Stage (Stub for Phase 7)
+// Stage 8: Tool Execution Stage
 export class ToolExecutionStage implements PipelineStage {
   name = 'tool-execution';
+  private toolRegistry?: ToolRegistryLike;
+  private permissionEngine?: PermissionEngineLike;
 
-  async execute(context: PipelineContext): Promise<void> {
+  constructor(toolRegistry?: ToolRegistryLike, permissionEngine?: PermissionEngineLike) {
+    this.toolRegistry = toolRegistry;
+    this.permissionEngine = permissionEngine;
+  }
+
+  setRegistry(toolRegistry: ToolRegistryLike): void {
+    this.toolRegistry = toolRegistry;
+  }
+
+  setEngine(permissionEngine: PermissionEngineLike): void {
+    this.permissionEngine = permissionEngine;
+  }
+
+  async execute(context: PipelineContext): Promise<Array<{ name: string; result?: any; error?: string; success: boolean }>> {
     if (context.isSimple) {
-      return;
+      return [];
     }
     context.executedStages.push(this.name);
+
+    if (!context.toolResults) {
+      context.toolResults = [];
+    }
+
+    if (!this.toolRegistry || !context.toolCalls || context.toolCalls.length === 0) {
+      return context.toolResults;
+    }
+
+    const execCtx = {
+      activeMode: context.mode,
+      permissionEngine: this.permissionEngine,
+      workspaceRoot: process.cwd(),
+      sessionId: context.sessionId,
+    };
+
+    for (const call of context.toolCalls) {
+      try {
+        const result = await this.toolRegistry.execute(call.name, call.params, execCtx);
+        context.toolResults.push({
+          name: call.name,
+          result: result.output,
+          error: result.error,
+          success: result.success,
+        });
+      } catch (err: any) {
+        context.toolResults.push({
+          name: call.name,
+          error: err?.message || String(err),
+          success: false,
+        });
+      }
+    }
+
+    return context.toolResults;
+  }
+}
+
+// Stage 9: Observation Stage
+export class ObservationStage implements PipelineStage {
+  name = 'observation';
+
+  async execute(context: PipelineContext): Promise<string[]> {
+    if (context.isSimple) {
+      return [];
+    }
+    context.executedStages.push(this.name);
+
+    const observations: string[] = [];
+    if (context.toolResults && context.toolResults.length > 0) {
+      for (const res of context.toolResults) {
+        if (res.success) {
+          const formatted = typeof res.result === 'object'
+            ? JSON.stringify(res.result, null, 2)
+            : String(res.result ?? 'Done');
+          observations.push(`[TOOL RESULT: ${res.name}]\n${formatted}`);
+        } else {
+          observations.push(`[TOOL ERROR: ${res.name}]\n${res.error || 'Execution failed'}`);
+        }
+      }
+
+      context.observations = observations;
+      context.builtContext += `\n\n[OBSERVATIONS]\n${observations.join('\n\n')}`;
+    }
+
+    return observations;
   }
 }
 
