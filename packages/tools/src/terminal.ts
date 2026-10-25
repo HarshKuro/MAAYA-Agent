@@ -87,12 +87,16 @@ export class TerminalExecuteTool implements MaayaTool<TerminalExecuteInput, Term
     } catch (err: any) {
       const durationMs = Date.now() - startTime;
       const exitCode = typeof err.code === 'number' ? err.code : 1;
+      const isTimeout = Boolean(err.killed || err.signal === 'SIGTERM' || /timed?\s*out/i.test(err.message || ''));
       const stdout = err.stdout ? String(err.stdout).trim() : '';
-      const stderr = err.stderr ? String(err.stderr).trim() : err.message;
+      const stderr = err.stderr ? String(err.stderr).trim() : '';
+      const errorDetail = isTimeout
+        ? `Execution timed out after ${timeout}ms: ${err.message || stderr}`
+        : (stderr || err.message || stdout);
 
       return {
         success: false,
-        error: `TerminalExecuteError (exit ${exitCode}): ${stderr || stdout}`,
+        error: `TerminalExecuteError (exit ${exitCode}): ${errorDetail}`,
         output: {
           command,
           stdout,

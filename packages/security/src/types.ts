@@ -17,6 +17,20 @@ export type PermissionClass =
  */
 export type PolicyAction = 'AUTO' | 'ASK' | 'ALWAYS_ASK' | 'DENIED';
 
+export class SecurityViolation extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SecurityViolation';
+  }
+}
+
+export class ModePolicyViolation extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ModePolicyViolation';
+  }
+}
+
 /**
  * Risk level assigned to a tool.
  */

@@ -8,6 +8,8 @@ import {
   PermissionEvaluation,
   ConfirmationRequest,
   ConfirmationHandler,
+  SecurityViolation,
+  ModePolicyViolation,
 } from './types.js';
 
 export const HARD_FLOOR_ACTIONS: string[] = ['delete_file', 'filesystem.delete'];
@@ -104,12 +106,14 @@ export class PermissionEngine {
    * can never be lowered to AUTO.
    */
   setRule(rule: ToolPermissionRule): void {
-    if (this.isHardFloor(rule.toolName, rule.permissionClasses) && rule.action === 'AUTO') {
-      throw new Error(
+    const action = (rule as any).action || (rule as any).policyAction;
+    if (this.isHardFloor(rule.toolName, rule.permissionClasses) && action === 'AUTO') {
+      throw new SecurityViolation(
         `SecurityViolation: Cannot reconfigure hard-floor operation '${rule.toolName}' to AUTO. Destructive operations are ALWAYS_ASK.`
       );
     }
-    this.customRules.set(rule.toolName, rule);
+    const resolvedRule = { ...rule, action };
+    this.customRules.set(rule.toolName, resolvedRule);
   }
 
   /**
@@ -117,6 +121,19 @@ export class PermissionEngine {
    */
   setConfirmationHandler(handler: ConfirmationHandler): void {
     this.confirmationHandler = handler;
+  }
+
+  /**
+   * Evaluates permission and throws ModePolicyViolation or SecurityViolation if denied.
+   */
+  async enforcePermission(req: PermissionCheckRequest): Promise<void> {
+    const evaluation = this.evaluate(req);
+    if (!evaluation.allowed) {
+      if (evaluation.reason?.includes('ModePolicyViolation')) {
+        throw new ModePolicyViolation(evaluation.reason);
+      }
+      throw new SecurityViolation(evaluation.reason || 'Permission denied by security policy.');
+    }
   }
 
   /**
