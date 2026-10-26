@@ -19,7 +19,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 6 | Business OS | COMPLETE | 2026-10-23 | tag: phase-6-complete |
 | 7 | Tools & permissions | COMPLETE | 2026-10-25 | tag: phase-7-complete |
 | 8 | Modes, capture, review, Obsidian, study | COMPLETE | 2026-10-26 | tag: phase-8-complete |
-| 9 | CLI experience | NOT_STARTED | — | — |
+| 9 | CLI experience | COMPLETE | 2026-10-26 | tag: phase-9-complete |
 | 10 | Voice | NOT_STARTED | — | — |
 | 11 | Proactive intelligence | NOT_STARTED | — | — |
 | 12 | Backup, export, costs, integrations | NOT_STARTED | — | — |
@@ -617,21 +617,69 @@ Prompt: `prompts/phase-09-cli-ux.md`
 
 ### Definition of Done
 
-- [ ] `maaya today` produces a genuinely prioritized, evidence-backed briefing, not a generic task dump.
-- [ ] All listed commands run without crashing and follow one consistent visual language.
-- [ ] A new user can navigate the CLI without a manual, based on clarity of the interface alone.
-- [ ] Current mode is visible in the prompt and `maaya status`; `/mode` switches mode inside chat
-- [ ] All v2 commands are registered; Phase-12 commands print a clear placeholder message
-- [ ] `maaya today` behaves differently per mode (test or recorded manual run)
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] `maaya today` produces a genuinely prioritized, evidence-backed briefing, not a generic task dump. (Verified in `apps/cli/src/commands/today.ts` and `tests/phase9-cli-ux.test.mjs:test 2`)
+- [x] All listed commands run without crashing and follow one consistent visual language. (Verified across all commands in `apps/cli/dist/index.js` using `theme.ts` rounded boxes, status glyphs, and headers)
+- [x] A new user can navigate the CLI without a manual, based on clarity of the interface alone. (Verified: self-documenting CLI, actionable error formatters, unified help and status summaries)
+- [x] Current mode is visible in the prompt and `maaya status`; `/mode` switches mode inside chat (Verified in `apps/cli/src/index.ts:chat` prompt `[work] > `, `maaya status`, and `/mode` handler)
+- [x] All v2 commands are registered; Phase-12 commands print a clear placeholder message (Verified: `maaya backup`, `restore`, `export`, `costs`, `voice`, `setup` in `apps/cli/src/commands/stubs.ts` and `tests/phase9-cli-ux.test.mjs:test 8`)
+- [x] `maaya today` behaves differently per mode (test or recorded manual run) (Verified in `tests/phase9-cli-ux.test.mjs:test 3` across work, study, and personal modes)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 84/84 tests pass across smoke and Phases 1 through 9)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: conventional commits pushed to `phase/9-cli-ux`)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-016`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `apps/cli/src/ui/`:
+  - `theme.ts`: Unified terminal UI rendering engine with ANSI color management (automatic `NO_COLOR` / `process.stdout.isTTY` detection), rounded box primitives (`drawBox`), signature command-center headers (`drawHeader`), status glyphs (`glyphs.online`, `glyphs.overdue`, `glyphs.blocking`, `glyphs.arrow`, `glyphs.check`), subtle mode badges (`formatModeBadge`), table formatters (`formatTable`), and distinct MAAYA Insight block formatters (`formatInsightBlock`).
+  - `errors.ts`: Actionable error diagnostics engine (`diagnoseError`, `formatActionableError`) identifying database connectivity failures, missing provider API keys, offline local Ollama/LM Studio servers, and security violations, rendering copy-pasteable resolution commands. Also provides rich confirmation card rendering (`formatConfirmationCard`) for Phase 7 tool approvals.
+- `apps/cli/src/commands/`:
+  - `today.ts`: Mode-aware prioritized briefing synthesizer. In `work` mode, prioritizes overdue receivables, active blocking tasks, due-today commitments, and inbox thoughts, synthesizing a proactive strategic recommendation. In `study` mode, prioritizes SM-2 due flashcards and retention statistics. In `personal` mode, enforces strict domain isolation, displaying personal reflections and headspace.
+  - `status.ts`: Comprehensive system status reporter gathering database connection, pgvector status, active model provider, network mode, and operational entity metrics.
+  - `decisions.ts`: Architectural decision log query engine parsing `DECISIONS.md` and enabling keyword search across recorded decisions.
+  - `stubs.ts`: Pre-registered command stubs for Build Kit v2 surface (`maaya voice`, `maaya backup`, `maaya restore`, `maaya export`, `maaya costs`, `maaya setup`) with descriptive placeholder cards detailing upcoming capabilities.
+- `tests/phase9-cli-ux.test.mjs`: Automated test suite with 9 comprehensive tests validating theme rendering, prioritized today briefings, multi-mode behavior, system status snapshots, error diagnoses, insight formatters, confirmation cards, stub commands, and decision log parsing.
+- Decision `D-016` in `DECISIONS.md`.
+- Complete rewritten `README.md` documenting the native command center, architecture, full command reference, and setup guide.
+
+**What changed:**
+- `apps/cli/src/index.ts`:
+  - Integrated `theme.ts`, `errors.ts`, `today.ts`, `status.ts`, `decisions.ts`, and `stubs.ts`.
+  - Upgraded `chat` command with signature header, subtle mode badge in prompt (`[work] > `), `/mode` switching, streaming tokens, and distinct MAAYA Insight blocks.
+  - Upgraded `ask` and `reason` commands with clean layout, mode options, and actionable error formatting.
+  - Registered `today`, `status`, `decisions`, `voice`, `setup`, `backup`, `restore`, `export`, and `costs` commands.
+  - Polished `doctor`, `clients`, `projects`, `money`, `commitments`, `tools`, `audit`, and `mode` with the unified visual theme.
+  - Replaced raw ASCII permission prompts with rich `formatConfirmationCard` rendering.
+
+**Verification Results:**
+- `npm test`: 84/84 tests pass across smoke, Phase 1, Phase 2, Phase 3, Phase 4, Phase 5, Phase 6, Phase 7, Phase 8, and Phase 9 (0 failures).
+- `npm run typecheck`: 0 errors.
+- `npm run lint`: 0 errors.
+- Live CLI verification:
+  - `node apps/cli/dist/index.js today`: Output prioritized work briefing with overdue receivables, blocking tasks, and strategic recommendation.
+  - `node apps/cli/dist/index.js today --mode study`: Output study plan with due flashcards and retention rates.
+  - `node apps/cli/dist/index.js today --mode personal`: Output personal reflection briefing strictly isolated from business entities.
+  - `node apps/cli/dist/index.js status`: Displayed mode, provider, network mode, DB connection, and live metrics.
+  - `node apps/cli/dist/index.js decisions D-001`: Rendered decision record with date, phase, status, and rationale.
+  - `node apps/cli/dist/index.js voice`: Rendered Phase 10 voice companion stub card.
+  - `node apps/cli/dist/index.js doctor`: Rendered diagnostic preflight with green status checks.
+
+**How to run:**
+- Prioritized daily briefing: `node apps/cli/dist/index.js today [--mode work|study|personal]`
+- Interactive chat: `node apps/cli/dist/index.js chat`
+- Single query: `node apps/cli/dist/index.js ask "<question>"`
+- System status: `node apps/cli/dist/index.js status`
+- System diagnostics: `node apps/cli/dist/index.js doctor`
+- Architectural decisions: `node apps/cli/dist/index.js decisions [query]`
+- Pre-registered stubs: `node apps/cli/dist/index.js voice`, `backup`, `costs`, `setup`
+- Run test suite: `npm test`
+- Typecheck: `npm run typecheck`
+- Lint: `npm run lint`
+
+**Next Phase (Phase 10):**
+- Implement `Phase 10`: Voice Operating Companion (`prompts/phase-10-voice.md`) featuring Speech-to-Text (STT) streaming, Text-to-Speech (TTS), hands-free voice note capture via the Phase 8 inbox, and spoken mode switching.
 
 ---
 

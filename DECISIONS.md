@@ -131,3 +131,24 @@ Format:
   6. Idempotent Obsidian Vault Export with Drift Protection: One-way export strictly confined to `<vault>/MAAYA/` with path-traversal prevention. Financial records (`FINANCIAL` memory type and financial entities) are strictly excluded from export. Tracks SHA-256 hashes in `obsidian_sync_state`. Manual user edits in Obsidian are detected as drift and never silently overwritten. The sync process is gated by Phase 7's permission engine (`filesystem.write`).
 - Why: Operational modes must have distinct functional personalities and boundaries. Capture must be instant and reliable even when offline. Learning requires evidence-based spaced repetition and pedagogical structure. Knowledge export must remain safe, idempotent, and non-destructive.
 - Alternatives considered: Calling LLM classifiers during note capture (rejected because sub-millisecond capture without network dependency is essential for friction-free capture); two-way Obsidian synchronization (rejected because arbitrary user edits to complex database schemas introduce irreconcilable conflicts; one-way export with drift protection provides safe visibility without data loss).
+
+## D-016 — Unified Terminal UI Rendering Engine, Mode-Aware "today" Briefing Synthesizer, Distinct MAAYA Insight Blocks, and Pre-Registered Future Phase Stubs
+- Date: 2026-10-26   - Phase: 9   - Status: accepted
+- Decision: Implemented the Phase 9 CLI Product Experience and Command Center:
+  1. Unified Zero-Dependency Terminal UI Engine (`apps/cli/src/ui/theme.ts`):
+     - Avoided heavy full-screen TUI frameworks (such as Ink, Blessed, or full alternate-screen managers) which break cross-platform PowerShell / Command Prompt streaming, pipe redirection, and CI environments.
+     - Implemented clean ANSI escape sequences with automated `NO_COLOR` and `process.stdout.isTTY` awareness, rounded box-drawing primitives (`╭ ╮ ╰ ╯ │ ─`), semantic status glyphs (`● ONLINE`, `! OVERDUE`, `! BLOCKING`, `→ DUE TODAY`, `✓ SUCCESS`), and alignment utilities.
+  2. Actionable Error Formatter & Diagnostics (`apps/cli/src/ui/errors.ts`):
+     - Formats runtime and preflight failures (database unreachable, credential errors, missing provider API keys, offline Ollama, security permission violations) into structured diagnostic cards with exact, copy-pasteable resolution commands (`npm run db:up`, `npm run db:migrate`, `.env` key guidance).
+  3. Multi-Mode Prioritized Briefing (`maaya today`):
+     - Synthesizes live business operational metrics (overdue receivables, blocking tasks, due commitments, pending inbox items) in `work` mode, ranking by financial and dependency criticality rather than chronological date.
+     - Enforces strict domain isolation in `personal` mode (silencing clients, finance, and blockers, presenting personal reflections and headspace).
+     - Surfaces SM-2 flashcard review schedule, retention percentages, and pedagogical recommendations in `study` mode.
+  4. Distinct MAAYA Insight and Confirmation Blocks:
+     - MAAYA Insight (Phase 5) is formatted in a dedicated highlighted visual box with explicit citations (`formatInsightBlock`) rather than blended into conversational prose.
+     - Phase 7 tool execution confirmation prompts render formatted cards (`formatConfirmationCard`) detailing tool name, risk level (`ALWAYS_ASK` vs `ASK`), permission classes, active mode, and parameters.
+  5. Pre-Registration of Build Kit v2 Command Surface:
+     - Pre-registered all future phase commands (`maaya voice`, `maaya backup`, `maaya restore`, `maaya export`, `maaya costs`, `maaya setup`) with descriptive placeholder cards detailing their target phases (Phase 10, 12, 14) and planned capabilities, preventing CLI syntax errors while maintaining roadmap visibility.
+- Why: MAAYA is a native personal command center, not a browser dashboard. The CLI must be immediately scannable, visually cohesive, resilient across terminal emulators, and self-documenting without external manuals.
+- Alternatives considered: Building a full-screen ncurses/blessed dashboard (rejected because MAAYA is designed to integrate fluidly with host workflows, piping, and streaming outputs rather than hijacking the entire terminal window).
+
