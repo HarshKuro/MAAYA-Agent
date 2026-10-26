@@ -258,17 +258,27 @@ export class MemoryRetrievalStage implements PipelineStage {
   }
 }
 
+export interface BusinessBriefingProvider {
+  getBriefing(mode?: string): Promise<string | null>;
+}
+
 // Stage 4: Context Builder Stage
 export class ContextBuilderStage implements PipelineStage {
   name = 'context-builder';
   private hybridRetriever?: HybridRetrieverLike;
+  private briefingProvider?: BusinessBriefingProvider;
 
-  constructor(hybridRetriever?: HybridRetrieverLike) {
+  constructor(hybridRetriever?: HybridRetrieverLike, briefingProvider?: BusinessBriefingProvider) {
     this.hybridRetriever = hybridRetriever;
+    this.briefingProvider = briefingProvider;
   }
 
   setRetriever(hybridRetriever: HybridRetrieverLike): void {
     this.hybridRetriever = hybridRetriever;
+  }
+
+  setBriefingProvider(provider: BusinessBriefingProvider): void {
+    this.briefingProvider = provider;
   }
 
   async execute(context: PipelineContext): Promise<string> {
@@ -297,15 +307,51 @@ export class ContextBuilderStage implements PipelineStage {
       }
     }
 
+    // Work Mode: Chief-of-Staff Business Briefing
+    if (context.mode === 'work') {
+      if (this.briefingProvider) {
+        try {
+          const briefing = await this.briefingProvider.getBriefing(context.mode);
+          if (briefing) {
+            contextStr += `\n\n[CHIEF-OF-STAFF BUSINESS BRIEFING]\n${briefing}`;
+          }
+        } catch {}
+      }
+      contextStr += `\n\n[MODE DIRECTIVE: WORK (Chief-of-Staff)]\n- Direct, structured, evidence-led, and action-oriented.\n- Report known business state accurately; ask plainly when missing data rather than fabricating facts.\n- Opposition & Insight enabled.`;
+    }
+    // Personal Mode: Relaxed & complete business silence
+    else if (context.mode === 'personal') {
+      contextStr += `\n\n[MODE DIRECTIVE: PERSONAL]\n- Tone is relaxed, warm, and concise.\n- Strictly NO business updates, overdue invoices, or critique unless explicitly requested.\n- Focus on personal interests, life events, and preferences.`;
+    }
+    // Study Mode: Patient active learning tutor
+    else if (context.mode === 'study') {
+      contextStr += `\n\n[MODE DIRECTIVE: STUDY (Active Tutor)]\n- Follow 4-part pedagogical pattern: 1 core fact, 1 concrete example, 1 misconception, and 1 check question.\n- Cite personal study notes if grounded; label unverified if relying on general knowledge.`;
+    }
+
     if (
       context.retrievedMemory &&
       context.retrievedMemory.length > 0 &&
       !context.retrievedMemory[0].startsWith('[stub')
     ) {
-      contextStr += `\nRelevant Memories & Knowledge:\n${context.retrievedMemory
+      contextStr += `\n\nRelevant Memories & Knowledge:\n${context.retrievedMemory
         .map((m) => `- ${m}`)
         .join('\n')}`;
     }
+
+    // Cross-mode retrieval banner
+    const isCrossMode =
+      context.ragResult?.crossMode ||
+      (context.retrievedMemory &&
+        context.retrievedMemory.some((m) => {
+          if (context.mode === 'work' && m.includes(':personal]')) return true;
+          if (context.mode === 'personal' && m.includes(':work]')) return true;
+          return false;
+        }));
+
+    if (isCrossMode) {
+      contextStr = `[CROSS-MODE RETRIEVAL: Foreign mode context accessed with user awareness]\n\n` + contextStr;
+    }
+
     context.builtContext = contextStr;
     return context.builtContext;
   }
