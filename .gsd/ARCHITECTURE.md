@@ -8,7 +8,8 @@ MAAYA is an autonomous, open-source personal AI operating agent running natively
 
 ```
 ┌───────────────────────────────────────────────────────────────┐
-│              User Interfaces (CLI / TUI & Voice)               │
+│           User Interfaces (Unified CLI Command Center)        │
+│       (theme.ts, actionable errors, today briefing, chat)     │
 └──────────────────────────────┬────────────────────────────────┘
                                │
                                ▼
@@ -20,13 +21,19 @@ MAAYA is an autonomous, open-source personal AI operating agent running natively
                 ▼                               ▼
 ┌───────────────────────────────┐ ┌─────────────────────────────┐
 │       Reasoning & Critic      │ │      Host Tools & Security  │
-│  (MAAYA Insight, Opposition)  │ │   (Filesystem, Shell, Auth) │
+│  (MAAYA Insight, Opposition)  │ │ (3-Tier Engine, Audit Log)  │
 └───────────────┬───────────────┘ └─────────────┬───────────────┘
                 │                               │
                 ▼                               ▼
 ┌───────────────────────────────┐ ┌─────────────────────────────┐
 │    Memory & Hybrid RAG        │ │     Business Operating OS   │
-│ (Vector + BM25, Domain-Scoped)│ │  (CRM, Tasks, Commitments)  │
+│ (Vector + BM25, Domain-Scoped)│ │ (CRM, Tasks, Receivables)   │
+└───────────────┬───────────────┘ └─────────────┬───────────────┘
+                │                               │
+                ▼                               ▼
+┌───────────────────────────────┐ ┌─────────────────────────────┐
+│   Capture Inbox & Offline Q   │ │ Study OS & Obsidian Export  │
+│(Sub-ms note capture & triage) │ │ (SM-2, Socratic, Drift Sync)│
 └───────────────┬───────────────┘ └─────────────┬───────────────┘
                 │                               │
                 └───────────────┬───────────────┘
@@ -40,27 +47,36 @@ MAAYA is an autonomous, open-source personal AI operating agent running natively
 ## System Packages
 
 ### `apps/cli`
-- **Purpose**: Native terminal command center (`maaya chat`, `maaya ask`, `maaya note`, `maaya doctor`).
-- **Pattern**: Interactive CLI/TUI using terminal styling and streaming stdout.
+- **Purpose**: Native terminal command center (`maaya today`, `maaya chat`, `maaya ask`, `maaya note`, `maaya doctor`, `maaya status`).
+- **Pattern**: Unified zero-dependency terminal UI (`theme.ts`) with ANSI color, rounded boxes, status glyphs, mode badges, actionable error cards, and streaming stdout.
 
 ### `packages/core`
 - **Purpose**: Central pipeline execution and session state management.
-- **Key Concepts**: Short-circuit for simple requests, mode propagation (`work`, `personal`, `study`).
+- **Key Concepts**: Short-circuit for simple requests, mode propagation (`work`, `personal`, `study`), tool lifecycle stages.
 
 ### `packages/models`
 - **Purpose**: Pluggable LLM interface supporting streaming and usage/cost recording.
-- **Providers**: Ollama, OpenRouter, OpenAI-compatible.
+- **Providers**: Ollama, LM Studio, Groq, OpenRouter, OpenAI-compatible, Mock.
 
 ### `packages/memory` & `packages/rag`
-- **Purpose**: Persistent storage with strict domain partitioning, contradiction detection, and hybrid dense/sparse search.
-- **Storage**: PostgreSQL with pgvector and pg_trgm.
+- **Purpose**: Persistent storage with strict domain partitioning (`work`, `personal`, `study`, `global`), non-destructive correction events, memory review digest, and hybrid dense/sparse RRF search ($k=60$).
+- **Storage**: PostgreSQL 16 with pgvector and pg_trgm.
 
 ### `packages/security` & `packages/tools`
-- **Purpose**: Controlled host interaction with permission tiers (`AUTO`, `ASK`, `ALWAYS ASK`) and tamper-evident audit logging.
+- **Purpose**: Controlled host interaction with 3-tier permission engine (`AUTO`, `ASK`, `ALWAYS_ASK`, `DENIED`), non-negotiable hard floors for deletions, mode narrowing, and tamper-evident redacted audit logging.
 
 ### `packages/business`
-- **Purpose**: Lightweight CRM, task management, commitment tracking, and receivables.
+- **Purpose**: Lightweight personal CRM, task dependency graph, overdue commitment tracker, and receivables ledger with ambiguous financial confirmation.
+
+### `packages/capture`
+- **Purpose**: Zero-model sub-millisecond hot-path note capture (`maaya note`), offline queue manager (`~/.maaya/offline_inbox.jsonl`), deterministic triage, and filing engine.
+
+### `packages/study`
+- **Purpose**: SuperMemo SM-2 spaced repetition, 4-part Socratic tutor explanations with grounding verification, active recall quizzes, and retention tracking.
+
+### `packages/obsidian`
+- **Purpose**: Idempotent one-way export to `<vault>/MAAYA/` with SHA-256 state tracking, vault drift protection, and strict financial data exclusion.
 
 ---
 
-*Last updated: 2026-10-16*
+*Last updated: 2026-10-26*

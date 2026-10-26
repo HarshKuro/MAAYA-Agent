@@ -1,12 +1,12 @@
 ---
 milestone: MVP
 version: 1.6.0
-updated: 2026-10-16T14:40:00Z
+updated: 2026-10-26T18:20:00Z
 ---
 
 # Roadmap
 
-> **Current Phase:** 7 - Tools & Permissions
+> **Current Phase:** 10 - Voice
 > **Status:** ready_to_plan
 
 ## Must-Haves (from SPEC)
@@ -17,10 +17,11 @@ updated: 2026-10-16T14:40:00Z
 - [x] Hybrid vector + BM25 RAG with reciprocal rank fusion
 - [x] Agent reasoning pipeline, MAAYA Insight, and decision opposition
 - [x] Business OS (CRM, tasks, commitments, receivables)
-- [ ] Host tools (filesystem, terminal) with strict permission gating
-- [ ] Triple modes (`work`, `personal`, `study`) and one-way Obsidian export
+- [x] Host tools (filesystem, terminal) with strict permission gating
+- [x] Triple modes (`work`, `personal`, `study`) and one-way Obsidian export
+- [x] CLI command-center experience, prioritized `today` briefings, and unified visual theme
 - [ ] Native voice companion (STT/TTS)
-- [ ] Proactive intelligence and daily briefings
+- [ ] Proactive intelligence and background daemon
 - [ ] Encrypted backup/restore and operations
 - [ ] Verification suite and open-source launch packaging
 
@@ -38,7 +39,6 @@ updated: 2026-10-16T14:40:00Z
 - [x] Plan 0.2: Author comprehensive architecture proposal in `docs/`
 - [x] Plan 0.3: Scaffold project directory structure, config files, and smoke test
 
-
 ---
 
 ### Phase 1: Core Runtime & Agent Lifecycle Skeleton
@@ -47,6 +47,10 @@ updated: 2026-10-16T14:40:00Z
 **Prompt:** `prompts/phase-01-core-runtime.md`
 **Depends on:** Phase 0
 
+**Plans:**
+- [x] Plan 1.1: Core runtime pipeline stages (Input Normalization, Router, Context Builder, Plan, Critic)
+- [x] Plan 1.2: Short-circuit fast path for simple queries
+- [x] Plan 1.3: Mode registry (`work`, `personal`, `study`) and streaming token CLI output
 
 ---
 
@@ -56,6 +60,11 @@ updated: 2026-10-16T14:40:00Z
 **Prompt:** `prompts/phase-02-model-provider.md`
 **Depends on:** Phase 1
 
+**Plans:**
+- [x] Plan 2.1: Model provider interface (`chat`, `stream`, `embed`) and adapter factory
+- [x] Plan 2.2: Local-only network profile enforcement blocking cloud endpoints
+- [x] Plan 2.3: Usage recording, token metering, and user-editable cost calculation
+
 ---
 
 ### Phase 3: Persistent Memory
@@ -63,6 +72,11 @@ updated: 2026-10-16T14:40:00Z
 **Objective:** Implement database schema, domain-scoped storage, contradiction detection, and asynchronous memory extraction.
 **Prompt:** `prompts/phase-03-persistent-memory.md`
 **Depends on:** Phase 2
+
+**Plans:**
+- [x] Plan 3.1: PostgreSQL 16 + pgvector schema and reversible migration runner
+- [x] Plan 3.2: Domain-scoped memory storage with personal-mode filtering
+- [x] Plan 3.3: Non-destructive correction events and source confidence attenuation
 
 ---
 
@@ -107,31 +121,51 @@ updated: 2026-10-16T14:40:00Z
 ---
 
 ### Phase 7: Tools & Permissions
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Implement host filesystem tool, terminal execution tool, three-tier permission model, and audit logging.
 **Prompt:** `prompts/phase-07-tools-permissions.md`
 **Depends on:** Phase 6
 
+**Plans:**
+- [x] Plan 7.1: Three-tier permission engine (`AUTO`, `ASK`, `ALWAYS_ASK`, `DENIED`) with non-negotiable hard floors
+- [x] Plan 7.2: Mode-narrowed tool permissions (`personal` blocks business, `study` blocks terminal)
+- [x] Plan 7.3: Durable redacted tool audit logger to PostgreSQL `tool_audit_log`
+- [x] Plan 7.4: Host tools (filesystem, terminal, git, memory) and CLI confirmation hook
+
 ---
 
 ### Phase 8: Modes, Capture, Memory Review & Obsidian
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Mode-aware behaviors, quick-capture inbox (`maaya note`), memory curation review, one-way Obsidian export, and study tutor mode.
 **Prompt:** `prompts/phase-08-modes-capture-obsidian-study.md`
 **Depends on:** Phase 7
 
+**Plans:**
+- [x] Plan 8.1: Operational mode specialization and prompt context directives (`work`, `personal`, `study`)
+- [x] Plan 8.2: Zero-model quick capture inbox with sub-millisecond hot path and offline queue resilience
+- [x] Plan 8.3: Memory review digest service with non-destructive curation actions
+- [x] Plan 8.4: SuperMemo SM-2 spaced repetition, active recall quiz engine, and pedagogical tutor
+- [x] Plan 8.5: Idempotent one-way Obsidian export with drift detection and strict financial exclusion
+- [x] Plan 8.6: CLI commands (`mode`, `note`, `inbox`, `review`, `study`, `obsidian`) and test suite
+
 ---
 
 ### Phase 9: CLI Product Experience
-**Status:** ⬜ Not Started
+**Status:** ✅ Complete
 **Objective:** Build command-center TUI experience, interactive status bar, syntax highlighting, and conversational terminal UX.
 **Prompt:** `prompts/phase-09-cli-ux.md`
 **Depends on:** Phase 8
 
+**Plans:**
+- [x] Plan 9.1: Unified zero-dependency terminal UI engine (`theme.ts`) with ANSI color, boxes, glyphs, and mode badges
+- [x] Plan 9.2: Actionable error diagnostics engine (`errors.ts`) and rich confirmation cards
+- [x] Plan 9.3: Mode-aware prioritized daily briefing synthesizer (`today.ts`), status reporter, and decision log viewer
+- [x] Plan 9.4: Build Kit v2 pre-registered command stubs (`voice`, `backup`, `restore`, `export`, `costs`, `setup`) and executable shims
+
 ---
 
 ### Phase 10: Voice Companion
-**Status:** ⬜ Not Started
+**Status:** 🔄 Ready to Start
 **Objective:** Add configurable low-latency STT and TTS audio pipelines, push-to-talk, and wake word support.
 **Prompt:** `prompts/phase-10-voice.md`
 **Depends on:** Phase 9
@@ -174,17 +208,17 @@ updated: 2026-10-16T14:40:00Z
 
 | Phase | Status | Objective | Reference |
 |---|:---:|---|---|
-| 0 | 🔄 | Foundation, Architecture & Docker | `prompts/phase-00-foundation.md` |
-| 1 | ⬜ | Core Runtime Skeleton | `prompts/phase-01-core-runtime.md` |
-| 2 | ⬜ | Model Providers & Costs | `prompts/phase-02-model-provider.md` |
-| 3 | ⬜ | Persistent Memory Engine | `prompts/phase-03-persistent-memory.md` |
-| 4 | ⬜ | Hybrid RAG Engine | `prompts/phase-04-hybrid-rag.md` |
-| 5 | ⬜ | Reasoning, Insight & Opposition | `prompts/phase-05-agent-reasoning.md` |
-| 6 | ⬜ | Business OS & CRM | `prompts/phase-06-business-context.md` |
-| 7 | ⬜ | Host Tools & Permissions | `prompts/phase-07-tools-permissions.md` |
-| 8 | ⬜ | Modes, Capture & Obsidian | `prompts/phase-08-modes-capture-obsidian-study.md` |
-| 9 | ⬜ | CLI Command Center | `prompts/phase-09-cli-ux.md` |
-| 10 | ⬜ | Voice Engine | `prompts/phase-10-voice.md` |
+| 0 | ✅ | Foundation, Architecture & Docker | `prompts/phase-00-foundation.md` |
+| 1 | ✅ | Core Runtime Skeleton | `prompts/phase-01-core-runtime.md` |
+| 2 | ✅ | Model Providers & Costs | `prompts/phase-02-model-provider.md` |
+| 3 | ✅ | Persistent Memory Engine | `prompts/phase-03-persistent-memory.md` |
+| 4 | ✅ | Hybrid RAG Engine | `prompts/phase-04-hybrid-rag.md` |
+| 5 | ✅ | Reasoning, Insight & Opposition | `prompts/phase-05-agent-reasoning.md` |
+| 6 | ✅ | Business OS & CRM | `prompts/phase-06-business-context.md` |
+| 7 | ✅ | Host Tools & Permissions | `prompts/phase-07-tools-permissions.md` |
+| 8 | ✅ | Modes, Capture & Obsidian | `prompts/phase-08-modes-capture-obsidian-study.md` |
+| 9 | ✅ | CLI Command Center | `prompts/phase-09-cli-ux.md` |
+| 10 | 🔄 | Voice Engine | `prompts/phase-10-voice.md` |
 | 11 | ⬜ | Proactive Intelligence | `prompts/phase-11-proactive-intelligence.md` |
 | 12 | ⬜ | Backup, Export & Operations | `prompts/phase-12-operations-integrations.md` |
 | 13 | ⬜ | Benchmark Evaluation Suite | `prompts/phase-13-testing-evaluation.md` |
@@ -192,4 +226,4 @@ updated: 2026-10-16T14:40:00Z
 
 ---
 
-*Last updated: 2026-10-16*
+*Last updated: 2026-10-26*

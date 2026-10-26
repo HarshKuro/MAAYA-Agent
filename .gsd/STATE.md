@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-25T17:03:00Z
+updated: 2026-10-26T18:20:00Z
 ---
 
 # Project State
@@ -7,42 +7,44 @@ updated: 2026-10-25T17:03:00Z
 ## Current Position
 
 **Milestone:** MVP
-**Phase:** 7 - Tools & Permissions
+**Phase:** 9 - CLI Product Experience
 **Status:** complete
 **Plan:** Complete
 
 ## Last Action
 
-- Phase 7 completed, empirically verified with 63 passing tests, and tagged `phase-7-complete`.
-- Created `packages/security`:
-  - `types.ts`: `PermissionClass`, `PolicyAction`, `RiskLevel`, `ToolPermissionRule`, `PermissionCheckRequest`, `PermissionEvaluation`, `ConfirmationRequest`, `ConfirmationHandler`, `ToolAuditRecord`, `SecurityViolation`, `ModePolicyViolation`.
-  - `engine.ts`: `PermissionEngine` with three-tier policy (`AUTO`, `ASK`, `ALWAYS_ASK`, `DENIED`), `DEFAULT_TOOL_RULES`, hard-floor enforcement (`delete_file`, `filesystem.delete`, `DELETE` class cannot be set to `AUTO`), mode narrowing (`personal` denies business tools, `study` denies terminal execution and out-of-bounds writes), confirmation prompt generator, and `enforcePermission`.
-  - `audit.ts`: `ToolAuditLogger` with durable PostgreSQL logging to `tool_audit_log`, `sanitizeSecrets` redacting passwords, tokens, API keys, and Bearer patterns, query methods (`getRecentLogs`, `getLogsByTool`, `getAuditSummary`).
-  - `index.ts`: Public security API export.
-- Created `packages/tools`:
-  - `types.ts`: `MaayaTool`, `ExecutionContext`, `ToolResult`, `JSONSchema`.
-  - `registry.ts`: `ToolRegistry` with mandatory `PermissionEngine` authorization gating and `ToolAuditLogger` logging on every execution.
-  - `filesystem.ts`: `FilesystemReadTool` (AUTO), `FilesystemWriteTool` (ASK), `FilesystemDeleteTool` (ALWAYS_ASK hard floor) with cross-platform path resolution and safe bounds.
-  - `terminal.ts`: `TerminalExecuteTool` running PowerShell on Windows and `/bin/sh` on Unix with timeoutMs and stdout/stderr capture.
-  - `git.ts`: `GitStatusTool` (AUTO), `GitCommitTool` (ASK), `GitPushTool` (ASK).
-  - `memory.ts`: `MemoryReadTool` (AUTO), `MemoryWriteTool` (AUTO/ASK).
-  - `index.ts`: `createDefaultToolRegistry` factory.
-- Created PostgreSQL migration `004_tool_audit_log` in `packages/memory/src/db/migrations/004_tool_audit_log.ts` with indexes on `tool_name`, `status`, `active_mode`, `created_at`.
-- Updated `packages/core`:
-  - `pipeline.ts`: Extended `PipelineContext` with `toolCalls`, `toolResults`, `observations`; implemented real `ToolSelectionStage`, `PermissionCheckStage`, `ToolExecutionStage`, and `ObservationStage`.
-  - `core.ts`: Added `toolRegistry` and `permissionEngine` options, wired real tool lifecycle stages into `runPipeline`, `handleMessage`, and `handleMessageStream`.
-- Updated `apps/cli`:
-  - Added dependencies `@maaya/security` and `@maaya/tools`, wired interactive CLI confirmation handler hook, added `maaya tools` and `maaya audit` CLI commands.
-- Added comprehensive test suite `tests/phase7-tools.test.mjs` verifying all 9 DoD requirements.
-- Clean typecheck (`npm run typecheck`) and clean lint (`npm run lint`).
-- Decision `D-014` recorded in `DECISIONS.md`.
+- Phase 9 completed, empirically verified with 84 passing tests across smoke and Phases 1 through 9, and tagged `phase-9-complete`.
+- Created unified terminal UI engine and command center in `apps/cli`:
+  - `apps/cli/src/ui/theme.ts`: ANSI color rendering with automated `NO_COLOR` and `process.stdout.isTTY` detection, rounded box primitives (`drawBox`), signature command headers (`drawHeader`), semantic status glyphs (`online`, `overdue`, `blocking`, `due-today`, `success`), subtle mode badges, table formatters, and highlighted MAAYA Insight callout formatters (`formatInsightBlock`).
+  - `apps/cli/src/ui/errors.ts`: Actionable error diagnostics engine (`diagnoseError`, `formatActionableError`) providing formatted diagnostic cards with exact copy-pasteable resolution commands for database downtime, missing provider API keys, offline local Ollama/LM Studio servers, and security violations. Formats rich confirmation cards (`formatConfirmationCard`) for Phase 7 tool approval gates.
+  - `apps/cli/src/commands/today.ts`: Mode-aware prioritized daily briefing synthesizer. In `work` mode, prioritizes overdue receivables, blocking tasks, due-today commitments, and inbox thoughts, synthesizing a proactive strategic recommendation. In `study` mode, prioritizes SM-2 due flashcards and retention statistics. In `personal` mode, enforces strict domain isolation, displaying personal reflections and headspace.
+  - `apps/cli/src/commands/status.ts`: Comprehensive system status reporter gathering database connection, pgvector status, active model provider, network mode, and live operational metrics.
+  - `apps/cli/src/commands/decisions.ts`: Architectural decision log query engine parsing `DECISIONS.md` and enabling keyword search across recorded decisions.
+  - `apps/cli/src/commands/stubs.ts`: Pre-registered command stubs for Build Kit v2 surface (`maaya voice`, `maaya backup`, `maaya restore`, `maaya export`, `maaya costs`, `maaya setup`) with descriptive placeholder cards detailing upcoming capabilities.
+  - Upgraded interactive `chat` command with signature header, subtle mode badge in prompt (`[work] > `), `/mode` switching, streaming tokens, and distinct MAAYA Insight blocks.
+- Host executable availability:
+  - Linked globally via `npm link ./apps/cli` so `maaya <command>` runs directly in any terminal.
+  - Added Windows execution shims `maaya.cmd` and `maaya.ps1` in the project root for seamless local invocation.
+  - Added `"maaya": "node apps/cli/dist/index.js"` script in root `package.json`.
+- Phase 8 was fully completed, tested, and tagged `phase-8-complete`:
+  - Operational mode specialization (`work`, `personal`, `study`) with context prompt directives.
+  - Zero-model quick capture inbox with offline queue resilience (`maaya note`, `maaya inbox`).
+  - Memory review digest service (`maaya review`).
+  - SuperMemo SM-2 spaced repetition, pedagogical tutor, and quiz engine (`maaya study`).
+  - One-way idempotent Obsidian vault export with drift detection and financial data exclusion (`maaya obsidian`).
+- Phase 7 was fully completed, tested, and tagged `phase-7-complete`:
+  - Three-tier permission engine with non-negotiable hard floors (`AUTO`, `ASK`, `ALWAYS_ASK`, `DENIED`).
+  - Durable redacted tool audit logger to PostgreSQL `tool_audit_log`.
+  - Host filesystem, terminal, git, and memory tools.
+- Decision `D-016` recorded in `DECISIONS.md`.
+- Completely rewritten `README.md` documenting architecture, full command surface, domain isolation, and setup.
 
 ## Next Steps
 
-1. Start Phase 8: Modes, Capture, Memory Review, Obsidian & Study (`prompts/phase-08-modes-capture-obsidian-study.md`).
-2. Run `node scripts/phase-status.mjs --require 7`.
-3. Run `node scripts/phase-status.mjs --start 8`.
-4. Switch to branch `phase/8-modes-capture-obsidian-study`.
+1. Start Phase 10: Voice Operating Companion (`prompts/phase-10-voice.md`).
+2. Run `node scripts/phase-status.mjs --require 9`.
+3. Run `node scripts/phase-status.mjs --start 10`.
+4. Switch to branch `phase/10-voice`.
 
 ## Active Decisions
 
@@ -57,6 +59,8 @@ updated: 2026-10-25T17:03:00Z
 | D-012 | Multi-step agent reasoning, grounded MAAYA insight, opposition with concrete metrics, and mode-aware policies | 2026-10-20 | Phase 5+ |
 | D-013 | Business Operating System: domain isolation, confirmation step for ambiguous financials, task dependency graph, and status history audit trail | 2026-10-24 | Phase 6+ |
 | D-014 | Host Tools Architecture, Three-Tier Permission Engine with Hard Floors, Interactive Confirmation Hook, and Durable Redacted Audit Logging | 2026-10-25 | Phase 7+ |
+| D-015 | Operational Mode Specialization, Zero-Model Quick Capture with Offline Resilience, SuperMemo SM-2 Spaced Repetition, and Idempotent Obsidian Vault Sync with Drift Protection | 2026-10-26 | Phase 8+ |
+| D-016 | Unified Terminal UI Rendering Engine, Mode-Aware "today" Briefing Synthesizer, Distinct MAAYA Insight Blocks, and Pre-Registered Future Phase Stubs | 2026-10-26 | Phase 9+ |
 
 ## Blockers
 
@@ -64,9 +68,9 @@ None.
 
 ## Concerns
 
-None. PostgreSQL 16 + pgvector is healthy on port 5434.
+None. PostgreSQL 16 + pgvector is healthy on port 5434. 84/84 tests pass cleanly.
 
 ## Session Context
 
-- Phases 0 through 7 are fully complete, tested, and verified.
-- Repository is ready for Phase 8 (Modes, Capture, Memory Review, Obsidian & Study).
+- Phases 0 through 9 are fully complete, tested, and verified.
+- Repository is ready for Phase 10 (Voice Operating Companion).

@@ -135,5 +135,128 @@ None.
 
 ---
 
-*Last updated: 2026-10-24*
+## Session: 2026-10-25 17:03
 
+### Objective
+Execute, empirically verify, and complete Phase 7: Tools & Permissions (`prompts/phase-07-tools-permissions.md`).
+
+### Accomplished
+- ✅ Created `packages/security`:
+  - `types.ts`: `PermissionClass`, `PolicyAction`, `RiskLevel`, `ToolPermissionRule`, `PermissionCheckRequest`, `PermissionEvaluation`, `ConfirmationRequest`, `ConfirmationHandler`, `ToolAuditRecord`, `SecurityViolation`, `ModePolicyViolation`.
+  - `engine.ts`: `PermissionEngine` with three-tier policy (`AUTO`, `ASK`, `ALWAYS_ASK`, `DENIED`), `DEFAULT_TOOL_RULES`, hard-floor enforcement (`delete_file`, `filesystem.delete`, `DELETE` class cannot be set to `AUTO`), mode narrowing (`personal` denies business tools, `study` denies terminal execution and out-of-bounds writes), confirmation prompt generator, and `enforcePermission`.
+  - `audit.ts`: `ToolAuditLogger` with durable PostgreSQL logging to `tool_audit_log`, `sanitizeSecrets` redacting passwords, tokens, API keys, and Bearer patterns, query methods (`getRecentLogs`, `getLogsByTool`, `getAuditSummary`).
+  - `index.ts`: Public security API export.
+- ✅ Created `packages/tools`:
+  - `types.ts`: `MaayaTool`, `ExecutionContext`, `ToolResult`, `JSONSchema`.
+  - `registry.ts`: `ToolRegistry` with mandatory `PermissionEngine` authorization gating and `ToolAuditLogger` logging on every execution.
+  - `filesystem.ts`: `FilesystemReadTool` (AUTO), `FilesystemWriteTool` (ASK), `FilesystemDeleteTool` (ALWAYS_ASK hard floor) with cross-platform path resolution and safe bounds.
+  - `terminal.ts`: `TerminalExecuteTool` running PowerShell on Windows and `/bin/sh` on Unix with timeoutMs and stdout/stderr capture.
+  - `git.ts`: `GitStatusTool` (AUTO), `GitCommitTool` (ASK), `GitPushTool` (ASK).
+  - `memory.ts`: `MemoryReadTool` (AUTO), `MemoryWriteTool` (AUTO/ASK).
+  - `index.ts`: `createDefaultToolRegistry` factory.
+- ✅ Created PostgreSQL migration `004_tool_audit_log` in `packages/memory/src/db/migrations/004_tool_audit_log.ts` with indexes on `tool_name`, `status`, `active_mode`, `created_at`.
+- ✅ Updated `packages/core`:
+  - `pipeline.ts`: Extended `PipelineContext` with `toolCalls`, `toolResults`, `observations`; implemented real `ToolSelectionStage`, `PermissionCheckStage`, `ToolExecutionStage`, and `ObservationStage`.
+  - `core.ts`: Added `toolRegistry` and `permissionEngine` options, wired real tool lifecycle stages into `runPipeline`, `handleMessage`, and `handleMessageStream`.
+- ✅ Updated `apps/cli`: Added dependencies `@maaya/security` and `@maaya/tools`, wired interactive CLI confirmation handler hook, added `maaya tools` and `maaya audit` CLI commands.
+- ✅ Added comprehensive test suite `tests/phase7-tools.test.mjs` verifying all 9 DoD requirements.
+- ✅ Recorded decision `D-014` in `DECISIONS.md`.
+- ✅ Verified `node scripts/phase-status.mjs --require 7` and tagged `phase-7-complete`.
+
+### Verification
+- [x] `npm test`: 63/63 tests passing across smoke, Phase 1 through Phase 7.
+- [x] `npm run typecheck`: 0 errors.
+- [x] `npm run lint`: 0 errors.
+- [x] Database migration 004 applied and verified on PostgreSQL 16.
+
+### Blockers Encountered
+None.
+
+### Handoff Notes
+- Phase 7 is complete and ready for Phase 8.
+
+---
+
+## Session: 2026-10-26 12:45
+
+### Objective
+Execute, empirically verify, and complete Phase 8: Operational Modes, Quick Capture, Memory Review, Obsidian Export & Study OS (`prompts/phase-08-modes-capture-obsidian-study.md`).
+
+### Accomplished
+- ✅ Created `packages/config` configuration accessors (`getDefaultMode`, `getObsidianVaultPath`, `getOfflineQueuePath`, `getAppDataDir`).
+- ✅ Created PostgreSQL migration `005_phase8_modes_capture_obsidian_study` with `inbox_items`, `study_subjects`, `study_cards`, `study_quiz_results`, and `obsidian_sync_state`.
+- ✅ Created `packages/capture`:
+  - Zero-model sub-millisecond hot-path `maaya note` capture.
+  - Zero-network offline queue manager (`~/.maaya/offline_inbox.jsonl`) with resilient database sync and duplicate protection.
+  - Deterministic triage engine and non-destructive filer linking inbox items to tasks, commitments, memories, or study flashcards.
+- ✅ Created `packages/memory/src/review.ts`: `MemoryReviewDigestService` generating review digests grouped by mode and type, flagging low-confidence memories (<0.6) and contradictions, with `confirm`, `edit`, `correct`, and `forget` actions.
+- ✅ Created `packages/study`:
+  - SuperMemo 2 (SM-2) spaced repetition algorithm (`calculateSm2Interval`).
+  - Active learning pedagogical tutor generating 4-part explanations (Core Fact, Concrete Example, Common Misconception, Comprehension Check) and labeling unverified knowledge when not grounded in personal notes.
+  - Active recall quiz generator and per-subject retention progress tracker.
+- ✅ Created `packages/obsidian`:
+  - One-way idempotent markdown exporter generating notes for clients, projects, commitments, personal memories, and study subjects while strictly excluding all `FINANCIAL` records.
+  - `ObsidianSyncManager` with SHA-256 state tracking in `obsidian_sync_state`, vault drift protection, and Phase 7 permission gating.
+- ✅ Updated `packages/core`: Extended `ContextBuilderStage` with mode prompt directives (`work`, `personal`, `study`) and `[CROSS-MODE RETRIEVAL]` detection banner.
+- ✅ Updated `apps/cli`: Registered `mode`, `note`, `inbox`, `review`, `study`, `obsidian` commands.
+- ✅ Implemented comprehensive Phase 8 test suite `tests/phase8-modes.test.mjs` verifying all 10 DoD requirements.
+- ✅ Recorded architectural decision `D-015` in `DECISIONS.md`.
+- ✅ Verified `node scripts/phase-status.mjs --require 8` and tagged `phase-8-complete`.
+
+### Verification
+- [x] `npm test`: 74/74 tests pass across all 8 phases (0 failures).
+- [x] `npm run typecheck`: 0 errors.
+- [x] `npm run lint`: 0 errors.
+- [x] Database migration 005 applied and verified on PostgreSQL (`127.0.0.1:5434`).
+- [x] Live CLI verification of note capture, inbox triage, memory review, study explain/quiz, and obsidian sync.
+
+### Blockers Encountered
+None.
+
+### Handoff Notes
+- Phase 8 is complete and tagged `phase-8-complete`.
+- Next phase is Phase 9: CLI Product Experience (`prompts/phase-09-cli-ux.md`).
+
+---
+
+## Session: 2026-10-26 18:00
+
+### Objective
+Execute, empirically verify, and complete Phase 9: CLI Product Experience & Command Center (`prompts/phase-09-cli-ux.md`).
+
+### Accomplished
+- ✅ Created `apps/cli/src/ui/`:
+  - `theme.ts`: Unified terminal UI rendering engine with ANSI color management (`NO_COLOR` and TTY detection), rounded box primitives (`drawBox`), signature command-center headers (`drawHeader`), status glyphs (`online`, `overdue`, `blocking`, `due-today`, `check`), subtle mode badges (`formatModeBadge`), table formatters, and distinct highlighted MAAYA Insight blocks (`formatInsightBlock`).
+  - `errors.ts`: Actionable error diagnostics engine (`diagnoseError`, `formatActionableError`) providing formatted diagnostic cards with exact copy-pasteable resolution commands for database downtime, missing provider API keys, offline local Ollama/LM Studio servers, and security violations. Formats rich confirmation cards (`formatConfirmationCard`) for tool approvals.
+- ✅ Created `apps/cli/src/commands/`:
+  - `today.ts`: Mode-aware prioritized briefing synthesizer. In `work` mode, prioritizes overdue receivables, active blocking tasks, due-today commitments, and inbox thoughts, synthesizing a proactive strategic recommendation. In `study` mode, prioritizes SM-2 due flashcards and retention statistics. In `personal` mode, enforces strict domain isolation, displaying personal reflections and headspace.
+  - `status.ts`: Comprehensive system status reporter gathering database connection, pgvector status, active model provider, network mode, and live operational metrics.
+  - `decisions.ts`: Architectural decision log query engine parsing `DECISIONS.md` and enabling keyword search across recorded decisions.
+  - `stubs.ts`: Pre-registered command stubs for Build Kit v2 surface (`maaya voice`, `maaya backup`, `maaya restore`, `maaya export`, `maaya costs`, `maaya setup`) with descriptive placeholder cards detailing upcoming capabilities.
+- ✅ Upgraded interactive `chat` command with signature header, subtle mode badge in prompt (`[work] > `), `/mode` switching, streaming tokens, and distinct MAAYA Insight blocks.
+- ✅ Host executable availability:
+  - Linked globally via `npm link ./apps/cli`.
+  - Added Windows execution shims `maaya.cmd` and `maaya.ps1` in project root.
+  - Added `"maaya": "node apps/cli/dist/index.js"` script in root `package.json`.
+- ✅ Implemented comprehensive test suite `tests/phase9-cli-ux.test.mjs` verifying all 9 DoD requirements.
+- ✅ Recorded architectural decision `D-016` in `DECISIONS.md`.
+- ✅ Rewrote project `README.md` documenting architecture, command surface, domain isolation, and setup.
+- ✅ Verified `node scripts/phase-status.mjs --require 9` and tagged `phase-9-complete`.
+
+### Verification
+- [x] `npm test`: 84/84 tests pass with 0 failures across smoke and Phases 1 through 9.
+- [x] `npm run typecheck`: 0 errors.
+- [x] `npm run lint`: 0 errors.
+- [x] `node scripts/phase-status.mjs --require 9`: Verified all phases 0..9 are complete.
+- [x] Live CLI verification of `today`, `status`, `decisions`, `voice`, and `doctor`.
+
+### Blockers Encountered
+None.
+
+### Handoff Notes
+- Phases 0 through 9 are complete, empirically verified, and tagged.
+- Next phase is Phase 10: Voice Companion (`prompts/phase-10-voice.md`).
+
+---
+
+*Last updated: 2026-10-26*
