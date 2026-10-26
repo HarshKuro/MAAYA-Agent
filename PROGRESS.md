@@ -18,7 +18,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 5 | Reasoning & opposition | COMPLETE | 2026-10-20 | tag: phase-5-complete |
 | 6 | Business OS | COMPLETE | 2026-10-23 | tag: phase-6-complete |
 | 7 | Tools & permissions | COMPLETE | 2026-10-25 | tag: phase-7-complete |
-| 8 | Modes, capture, review, Obsidian, study | IN_PROGRESS | 2026-10-26 | — |
+| 8 | Modes, capture, review, Obsidian, study | COMPLETE | 2026-10-26 | tag: phase-8-complete |
 | 9 | CLI experience | NOT_STARTED | — | — |
 | 10 | Voice | NOT_STARTED | — | — |
 | 11 | Proactive intelligence | NOT_STARTED | — | — |
@@ -530,25 +530,84 @@ Prompt: `prompts/phase-08-modes-capture-obsidian-study.md`
 
 ### Definition of Done
 
-- [ ] `maaya mode` shows/sets the default mode and a per-session override works; each mode applies its `ModeConfig` (tone, opposition/insight, write policy, tool groups)
-- [ ] Work mode produces a business briefing from Phase 6 data and says so plainly when data is missing; personal mode never reads business data
-- [ ] Study mode: `study <subject>`, explanation with fact + example (+ misconception), citations or an "unverified" label, `quiz`, `review` (spaced repetition reschedules), `progress` all work (tests)
-- [ ] `maaya note` returns without a model call, stores to `inbox_items`, and works in every mode (test)
-- [ ] Offline queue: with the database stopped, `maaya note` still succeeds, and the note appears exactly once after the database returns (test)
-- [ ] `maaya inbox` triage requires user confirmation before filing; filed items are linked to the created entity; discard never hard-deletes (test)
-- [ ] `maaya review` digest lists changed memories with confidence/source flags; confirm, edit, correct and forget all work (test)
-- [ ] `maaya obsidian sync` writes only inside `<vault>/MAAYA/`, with frontmatter and wikilinks; second sync changes nothing; excluded types are never written (tests)
-- [ ] Vault drift is detected and reported, not silently overwritten; enabling the sync went through the permission engine and the audit log (test)
-- [ ] Cross-mode leakage tests from Phases 3–4 still pass with the new mode behaviour
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] `maaya mode` shows/sets the default mode and a per-session override works; each mode applies its `ModeConfig` (tone, opposition/insight, write policy, tool groups) (Verified in `tests/phase8-modes.test.mjs:test 1` and CLI `node apps/cli/dist/index.js mode [target]`)
+- [x] Work mode produces a business briefing from Phase 6 data and says so plainly when data is missing; personal mode never reads business data (Verified in `tests/phase8-modes.test.mjs:test 2 & 3` and `packages/core/src/pipeline.ts`)
+- [x] Study mode: `study <subject>`, explanation with fact + example (+ misconception), citations or an "unverified" label, `quiz`, `review` (spaced repetition reschedules), `progress` all work (tests) (Verified in `tests/phase8-modes.test.mjs:test 4 & 5` and CLI `maaya study explain/review/quiz/progress`)
+- [x] `maaya note` returns without a model call, stores to `inbox_items`, and works in every mode (test) (Verified in `tests/phase8-modes.test.mjs:test 6` and CLI `maaya note`)
+- [x] Offline queue: with the database stopped, `maaya note` still succeeds, and the note appears exactly once after the database returns (test) (Verified in `tests/phase8-modes.test.mjs:test 7` and `packages/capture/src/offline-queue.ts`)
+- [x] `maaya inbox` triage requires user confirmation before filing; filed items are linked to the created entity; discard never hard-deletes (test) (Verified in `tests/phase8-modes.test.mjs:test 8` and CLI `maaya inbox`)
+- [x] `maaya review` digest lists changed memories with confidence/source flags; confirm, edit, correct and forget all work (test) (Verified in `tests/phase8-modes.test.mjs:test 9` and CLI `maaya review`)
+- [x] `maaya obsidian sync` writes only inside `<vault>/MAAYA/`, with frontmatter and wikilinks; second sync changes nothing; excluded types are never written (tests) (Verified in `tests/phase8-modes.test.mjs:test 10` and CLI `maaya obsidian sync`)
+- [x] Vault drift is detected and reported, not silently overwritten; enabling the sync went through the permission engine and the audit log (test) (Verified in `tests/phase8-modes.test.mjs:test 10` and `packages/obsidian/src/sync.ts`)
+- [x] Cross-mode leakage tests from Phases 3–4 still pass with the new mode behaviour (Verified in `tests/phase4-rag.test.mjs:test 4` and `tests/phase8-modes.test.mjs:test 3`)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 74/74 tests pass across all phases)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: 14+ atomic commits on `phase/8-modes-capture-obsidian-study`)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-015`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `packages/config`:
+  - `index.ts`: Extended with user configuration accessors (`getDefaultMode`, `setDefaultMode`, `getObsidianVaultPath`, `setObsidianVaultPath`, `getOfflineQueuePath`, `getAppDataDir`).
+- `packages/memory`:
+  - `src/db/migrations/005_phase8_modes_capture_obsidian_study.ts`: Migration creating `inbox_items`, `study_subjects`, `study_cards`, `study_quiz_results`, and `obsidian_sync_state` with full reversible rollbacks.
+  - `src/review.ts`: `MemoryReviewDigestService` generating review digests grouped by mode and type, flagging low-confidence items (<0.6), contradiction notices, and audit history, with `confirm`, `edit`, `correct`, and `forget` actions.
+- `packages/capture`:
+  - `types.ts`: Core contracts for inbox capture, offline queue records, and triage destinations (`task`, `commitment`, `memory`, `study_fact`, `discard`).
+  - `offline-queue.ts`: Zero-network, zero-model offline queue manager writing directly to `~/.maaya/offline_inbox.jsonl` and flushing to DB without duplicates.
+  - `repository.ts`: Fast hot-path inbox repository with database storage and resilient offline fallback.
+  - `triage.ts`: Heuristic triage engine classifying intent and extracting entity metadata.
+  - `filer.ts`: Filing engine linking inbox items to created business tasks, commitments, memories, study flashcards, or non-destructive discard.
+- `packages/study`:
+  - `types.ts`: Domain models for subjects, cards, quiz questions, progress metrics, and pedagogical explanations.
+  - `subjects.ts`: `StudySubjectRepository` for subject registration and slug management.
+  - `sm2.ts`: SuperMemo 2 (SM-2) spaced repetition algorithm implementation.
+  - `cards.ts`: `StudyCardRepository` with due card queries and SM-2 review recording.
+  - `tutor.ts`: Active learning tutor generating 4-part explanations (Core Fact, Concrete Example, Common Misconception, Comprehension Check) and labeling unverified knowledge when not grounded in personal notes.
+  - `quiz.ts`: `StudyQuizEngine` generating active recall checks and recording results.
+  - `progress.ts`: `StudyProgressTracker` computing per-subject retention rates, due cards, and quiz averages.
+- `packages/obsidian`:
+  - `types.ts`: Obsidian export and sync data types.
+  - `formatter.ts`: YAML frontmatter, `[[wikilinks]]`, and dashboard markdown generators.
+  - `exporter.ts`: Idempotent markdown exporter generating note files for clients, projects, commitments, personal memories, and study subjects while strictly excluding all `FINANCIAL` records.
+  - `sync.ts`: `ObsidianSyncManager` enforcing `<vault>/MAAYA/` boundary, SHA-256 state tracking in `obsidian_sync_state`, vault drift detection, and Phase 7 permission gating.
+- `tests/phase8-modes.test.mjs`: Comprehensive test suite verifying all 10 Definition of Done requirements.
+- Decision `D-015` in `DECISIONS.md`.
+
+**What changed:**
+- `packages/core/src/pipeline.ts`: Extended `ContextBuilderStage` with mode-specific overlays (`work` Chief-of-Staff briefing and transparency directive, `personal` business silence, `study` active tutor directive, and cross-mode retrieval banner).
+- `apps/cli/src/index.ts`: Added native CLI commands `maaya mode`, `maaya note`, `maaya inbox`, `maaya review`, `maaya study explain/review/quiz/progress`, and `maaya obsidian sync/status`.
+
+**Verification Results:**
+- `npm test`: 74/74 tests pass across all 8 phases (0 failures).
+- `npm run typecheck`: 0 errors.
+- `npm run lint`: 0 errors.
+- Database migration: migration 005 applied and verified on PostgreSQL (`127.0.0.1:5434`).
+- CLI commands manually verified:
+  - `maaya mode`: displayed current mode and switched to `work`.
+  - `maaya note`: captured instant note to `inbox_items` without model calls.
+  - `maaya inbox --auto`: triaged and filed note to commitment.
+  - `maaya review`: generated 7-day memory digest grouped by domain/type.
+  - `maaya study explain "Raft Consensus"`: output 4-part explanation with unverified citation.
+  - `maaya obsidian status & sync`: exported 16 markdown files strictly inside `<vault>/MAAYA/`, verified idempotency and drift protection.
+
+**How to run:**
+- Switch default mode: `node apps/cli/dist/index.js mode [work|personal|study]`
+- Capture note: `node apps/cli/dist/index.js note "<raw text>"`
+- Triage inbox: `node apps/cli/dist/index.js inbox`
+- Review memories: `node apps/cli/dist/index.js review [days]`
+- Study a concept: `node apps/cli/dist/index.js study explain "<concept>"`
+- Review flashcards: `node apps/cli/dist/index.js study review [subject]`
+- Take quiz: `node apps/cli/dist/index.js study quiz [subject]`
+- View study progress: `node apps/cli/dist/index.js study progress`
+- Sync to Obsidian: `node apps/cli/dist/index.js obsidian sync`
+- Check Obsidian status: `node apps/cli/dist/index.js obsidian status`
+- Run test suite: `npm test`
+
+**Next Phase (Phase 9):**
+- Implement `Phase 9`: CLI Product Experience, `maaya today` prioritized briefing, prompt mode badges, and interactive UX (`prompts/phase-09-cli-ux.md`).
 
 ---
 
