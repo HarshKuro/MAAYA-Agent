@@ -1,0 +1,20 @@
+{
+  "name": "@maaya/obsidian",
+  "version": "0.1.0",
+  "description": "MAAYA Obsidian Vault Exporter, SHA-256 State Tracker, and Drift Detector",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@maaya/business": "*",
+    "@maaya/config": "*",
+    "@maaya/core": "*",
+    "@maaya/memory": "*",
+    "@maaya/security": "*",
+    "@maaya/study": "*",
+    "pg": "^8.12.0"
+  }
+}
