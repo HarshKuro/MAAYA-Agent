@@ -12,6 +12,7 @@ import {
   MemoryCorrectionManager,
   CoreMemoryAdapter,
   DatabaseMigrator,
+  MemoryReviewDigestService,
   getPool,
   closePool,
   testConnection,
@@ -26,6 +27,14 @@ import { PermissionEngine, ToolAuditLogger } from '@maaya/security';
 import { createDefaultToolRegistry } from '@maaya/tools';
 import { getDefaultMode, setDefaultMode } from '@maaya/config';
 import { InboxRepository, InboxTriageEngine, InboxFiler, TriageDestination } from '@maaya/capture';
+import {
+  StudySubjectRepository,
+  StudyCardRepository,
+  StudyTutor,
+  StudyQuizEngine,
+  StudyProgressTracker,
+} from '@maaya/study';
+import { ObsidianSyncManager, ObsidianExporter } from '@maaya/obsidian';
 
 // Load .env
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -73,6 +82,14 @@ const toolRegistry = createDefaultToolRegistry({
   permissionEngine,
   auditLogger,
 });
+
+const reviewService = new MemoryReviewDigestService(memoryRepo, getPool());
+const studySubjectRepo = new StudySubjectRepository(getPool());
+const studyCardRepo = new StudyCardRepository(getPool());
+const studyTutor = new StudyTutor({ retriever: hybridRetriever, modelProvider: defaultProvider });
+const studyQuizEngine = new StudyQuizEngine({ pool: getPool(), cardRepo: studyCardRepo, modelProvider: defaultProvider });
+const studyProgressTracker = new StudyProgressTracker(getPool(), studySubjectRepo);
+const obsidianSyncManager = new ObsidianSyncManager({ pool: getPool(), permissionEngine });
 
 const core = new MaayaCore({
   modelProvider: defaultProvider,
@@ -1070,6 +1087,257 @@ program
       console.log('\n─'.repeat(70) + '\n');
     } catch (err: any) {
       console.error(`\n❌ Inbox error: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('review [periodDays]')
+  .description('Interactive memory review workflow with confidence auditing and corrections')
+  .option('--confirm-all', 'Confirm all low-confidence memories in the period')
+  .option('--json', 'Output digest in JSON format')
+  .action(async (periodDaysStr, options) => {
+    try {
+      const days = parseInt(periodDaysStr || '7', 10);
+      const digest = await reviewService.getDigest(days);
+
+      if (options.json) {
+        console.log(JSON.stringify(digest, null, 2));
+        return;
+      }
+
+      console.log(`\n🧠 Memory Review Digest (Last ${days} days):`);
+      console.log('═'.repeat(75));
+      console.log(`Total Memories:     ${digest.totalMemories}`);
+      console.log(`Needs Confirmation: ${digest.lowConfidenceCount} (confidence < 0.6)`);
+      console.log(`Recent Corrections: ${digest.correctionsCount}`);
+      console.log('═'.repeat(75));
+
+      if (digest.groups.length === 0) {
+        console.log('\n(No memories found for this review period.)\n');
+        return;
+      }
+
+      for (const grp of digest.groups) {
+        console.log(`\n📂 [${grp.domain.toUpperCase()}] ${grp.type} (${grp.items.length} items):`);
+        console.log('─'.repeat(70));
+        for (const item of grp.items) {
+          const badge = item.isLowConfidence ? '⚠️  [NEEDS CONFIRMATION]' : '✅ [VERIFIED]';
+          console.log(`• ID: ${item.memory.id} (${(item.memory.confidence * 100).toFixed(0)}% conf) ${badge}`);
+          console.log(`  "${item.memory.content}"`);
+          if (item.contradictionNotice) {
+            console.log(`  ⚡ Contradiction: ${item.contradictionNotice}`);
+          }
+
+          if (options.confirmAll && item.isLowConfidence) {
+            await reviewService.confirm(item.memory.id);
+            console.log(`  👉 Auto-confirmed to 100% confidence.`);
+          }
+        }
+      }
+
+      if (digest.recentCorrections.length > 0) {
+        console.log(`\n📜 Recent Corrections Audit History:`);
+        console.log('─'.repeat(70));
+        for (const c of digest.recentCorrections) {
+          console.log(`• [${new Date(c.createdAt).toLocaleDateString()}] Memory: ${c.memoryId}`);
+          console.log(`  Old: "${c.oldContent}"`);
+          console.log(`  New: "${c.newContent}" (Reason: ${c.reason})`);
+        }
+      }
+      console.log('\n' + '═'.repeat(75) + '\n');
+    } catch (err: any) {
+      console.error(`\n❌ Review error: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+const studyCmd = program
+  .command('study')
+  .description('Study mode knowledge system, active learning tutor, and SM-2 flashcard engine');
+
+studyCmd
+  .command('explain <topic>')
+  .description('Explain a topic using 4-part pedagogical tutor pattern (Fact, Example, Misconception, Check)')
+  .option('-s, --subject <subject>', 'Subject focus')
+  .action(async (topic, options) => {
+    try {
+      console.log(`\n📚 MAAYA Study Tutor: "${topic}"\n`);
+      const explanation = await studyTutor.explainConcept(topic, options.subject);
+      console.log(`💡 Core Fact:\n   ${explanation.fact}\n`);
+      console.log(`🔬 Concrete Example:\n   ${explanation.example}\n`);
+      console.log(`⚠️  Common Misconception:\n   ${explanation.misconception}\n`);
+      console.log(`❓ Check for Understanding:\n   ${explanation.checkQuestion}\n`);
+      console.log(`📌 Grounding Citation: ${explanation.sourceCitation}\n`);
+    } catch (err: any) {
+      console.error(`\n❌ Study explanation failed: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+studyCmd
+  .command('review [subject]')
+  .description('Interactive SM-2 flashcard review session')
+  .action(async (subjectName) => {
+    try {
+      let subjectId: string | undefined;
+      if (subjectName) {
+        const sub = await studySubjectRepo.getBySlug(studySubjectRepo.slugify(subjectName));
+        if (sub) subjectId = sub.id;
+      }
+
+      const dueCards = await studyCardRepo.getDueCards(subjectId, 20);
+      if (dueCards.length === 0) {
+        console.log('\n🎉 No cards due for review! Outstanding work.\n');
+        return;
+      }
+
+      console.log(`\n🃏 SM-2 Flashcard Review (${dueCards.length} cards due):`);
+      console.log('═'.repeat(70));
+
+      const rl = readline.createInterface({ input, output });
+
+      for (let i = 0; i < dueCards.length; i++) {
+        const card = dueCards[i];
+        console.log(`\n[Card ${i + 1}/${dueCards.length}]`);
+        console.log(`Front: ${card.front}`);
+        await rl.question('Press Enter to reveal answer...');
+        console.log(`Back:  ${card.back}`);
+
+        const ratingStr = await rl.question('Rate recall quality [0: blackout, 3: difficult, 5: perfect] (0-5) > ');
+        const rating = parseInt(ratingStr.trim() || '4', 10);
+        const updated = await studyCardRepo.recordReview(card.id, isNaN(rating) ? 4 : rating);
+        console.log(`✅ Next review in ${updated.intervalDays} day(s) (EF: ${updated.easinessFactor.toFixed(2)}, reps: ${updated.repetitions})`);
+      }
+
+      rl.close();
+      console.log('\n═'.repeat(70) + '\n');
+    } catch (err: any) {
+      console.error(`\n❌ Flashcard review error: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+studyCmd
+  .command('quiz [subject]')
+  .description('Quick 3-question active recall check')
+  .action(async (subjectName) => {
+    try {
+      const sub = await studySubjectRepo.getOrCreate(subjectName || 'general-knowledge');
+      const questions = await studyQuizEngine.generateQuiz(sub.id, 3);
+
+      console.log(`\n📝 Study Quiz: ${sub.name} (${questions.length} questions)`);
+      console.log('═'.repeat(70));
+
+      const rl = readline.createInterface({ input, output });
+      let score = 0;
+
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i];
+        console.log(`\nQuestion ${i + 1}: ${q.question}`);
+        const ans = await rl.question('Your answer: ');
+        const evalRes = studyQuizEngine.evaluateAnswer(q, ans);
+        if (evalRes.correct) {
+          console.log(`✅ ${evalRes.feedback}`);
+          score++;
+        } else {
+          console.log(`❌ ${evalRes.feedback}`);
+        }
+      }
+
+      rl.close();
+      await studyQuizEngine.recordQuizResult(sub.id, score, questions.length);
+      console.log(`\n🏁 Quiz complete! Score: ${score}/${questions.length} (${Math.round((score / questions.length) * 100)}%)\n`);
+    } catch (err: any) {
+      console.error(`\n❌ Quiz error: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+studyCmd
+  .command('progress')
+  .description('Display per-subject coverage, retention rate, and upcoming due cards')
+  .action(async () => {
+    try {
+      const allProgress = await studyProgressTracker.getAllProgress();
+      console.log(`\n📊 Study Progress & Knowledge Retention:`);
+      console.log('═'.repeat(80));
+
+      if (allProgress.length === 0) {
+        console.log('   (No study subjects registered yet. Create cards or run maaya study explain <topic>)\n');
+        return;
+      }
+
+      for (const p of allProgress) {
+        console.log(`• Subject:         ${p.subject.name} (${p.subject.slug})`);
+        console.log(`  Total Cards:     ${p.totalCards}`);
+        console.log(`  Cards Due Today: ${p.dueCards}`);
+        console.log(`  Cards Reviewed:  ${p.reviewedCards}`);
+        console.log(`  Retention Rate:  ${p.retentionRate}%`);
+        console.log(`  Quizzes Taken:   ${p.quizzesTaken} (Average Score: ${p.averageQuizScore}%)`);
+        console.log('─'.repeat(80));
+      }
+      console.log('');
+    } catch (err: any) {
+      console.error(`\n❌ Progress query error: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+const obsidianCmd = program
+  .command('obsidian')
+  .description('Obsidian vault export, sync state manager, and drift detector');
+
+obsidianCmd
+  .command('sync')
+  .description('Sync MAAYA knowledge base into Obsidian vault (<vault>/MAAYA/)')
+  .option('-f, --force', 'Force overwrite vault files even if manual drift is detected')
+  .action(async (options) => {
+    try {
+      console.log('\n🔄 Exporting knowledge base to Obsidian...');
+      const res = await obsidianSyncManager.sync({ force: options.force });
+
+      console.log('═'.repeat(75));
+      console.log(`📂 Vault Directory:   ${res.vaultDir}`);
+      console.log(`📁 MAAYA Folder:       ${res.maayaDir}`);
+      console.log(`📄 Total Generated:   ${res.totalGenerated}`);
+      console.log(`✏️  Files Written:     ${res.filesWritten}`);
+      console.log(`🔒 Unchanged (Clean): ${res.filesUnchanged}`);
+
+      if (res.driftDetectedCount > 0) {
+        console.log(`⚠️  Drift Warnings:    ${res.driftDetectedCount} file(s) modified in Obsidian:`);
+        for (const w of res.driftWarnings) {
+          console.log(`   - ${w}`);
+        }
+      }
+      console.log('═'.repeat(75) + '\n');
+    } catch (err: any) {
+      console.error(`\n❌ Obsidian sync error: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+obsidianCmd
+  .command('status')
+  .description('Show Obsidian vault sync state and drift status')
+  .action(async () => {
+    try {
+      const stateMap = await obsidianSyncManager.getStoredSyncState();
+      console.log('\n📊 Obsidian Sync Status:');
+      console.log('═'.repeat(75));
+      console.log(`Vault Location: ${obsidianSyncManager.getVaultPath()}`);
+      console.log(`Target Folder:  ${obsidianSyncManager.getMAAYADir()}`);
+      console.log(`Tracked Files:  ${stateMap.size}`);
+      console.log('═'.repeat(75) + '\n');
+    } catch (err: any) {
+      console.error(`\n❌ Status query failed: ${err.message}\n`);
     } finally {
       await closePool();
     }

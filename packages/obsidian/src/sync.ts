@@ -40,7 +40,7 @@ export class ObsidianSyncManager {
    * Queries stored sync hashes from database.
    */
   async getStoredSyncState(): Promise<Map<string, { sha256: string; lastSyncedAt: Date }>> {
-    const res = await this.pool.query('SELECT file_path, sha256, last_synced_at FROM obsidian_sync_state');
+    const res = await this.pool.query('SELECT file_path, content_hash AS sha256, last_synced_at FROM obsidian_sync_state');
     const map = new Map<string, { sha256: string; lastSyncedAt: Date }>();
     for (const r of res.rows) {
       map.set(r.file_path, {
@@ -140,10 +140,10 @@ export class ObsidianSyncManager {
       // Update sync state in database
       const syncId = `sync_${computeSha256(file.relativePath).substring(0, 16)}`;
       await this.pool.query(
-        `INSERT INTO obsidian_sync_state (id, file_path, sha256, entity_type, entity_id, last_synced_at)
+        `INSERT INTO obsidian_sync_state (id, file_path, content_hash, entity_type, entity_id, last_synced_at)
          VALUES ($1, $2, $3, $4, $5, NOW())
          ON CONFLICT (file_path) DO UPDATE
-           SET sha256 = EXCLUDED.sha256,
+           SET content_hash = EXCLUDED.content_hash,
                last_synced_at = NOW()`,
         [syncId, file.relativePath, file.sha256, file.entityType, file.entityId]
       );
