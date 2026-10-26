@@ -18,7 +18,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 5 | Reasoning & opposition | COMPLETE | 2026-10-20 | tag: phase-5-complete |
 | 6 | Business OS | COMPLETE | 2026-10-23 | tag: phase-6-complete |
 | 7 | Tools & permissions | COMPLETE | 2026-10-25 | tag: phase-7-complete |
-| 8 | Modes, capture, review, Obsidian, study | NOT_STARTED | — | — |
+| 8 | Modes, capture, review, Obsidian, study | IN_PROGRESS | 2026-10-26 | — |
 | 9 | CLI experience | NOT_STARTED | — | — |
 | 10 | Voice | NOT_STARTED | — | — |
 | 11 | Proactive intelligence | NOT_STARTED | — | — |
