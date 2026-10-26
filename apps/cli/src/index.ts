@@ -35,6 +35,36 @@ import {
   StudyProgressTracker,
 } from '@maaya/study';
 import { ObsidianSyncManager, ObsidianExporter } from '@maaya/obsidian';
+import {
+  colors,
+  glyphs,
+  drawHeader,
+  drawBox,
+  formatModeBadge,
+  formatInsightBlock,
+  formatTable,
+  divider,
+} from './ui/theme.js';
+import {
+  formatActionableError,
+  formatConfirmationCard,
+} from './ui/errors.js';
+import {
+  generateTodayBriefing,
+  formatTodayBriefing,
+} from './commands/today.js';
+import {
+  getSystemStatus,
+  formatSystemStatus,
+} from './commands/status.js';
+import {
+  parseDecisionsFile,
+  formatDecisionsList,
+} from './commands/decisions.js';
+import {
+  formatStubMessage,
+  stubs,
+} from './commands/stubs.js';
 
 // Load .env
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -61,18 +91,16 @@ const inboxFiler = new InboxFiler(getPool(), inboxRepo);
 const permissionEngine = new PermissionEngine({
   confirmationHandler: async (req) => {
     const rl = readline.createInterface({ input, output });
-    console.log('\n┌─────────────────────────────────────────────────────────────┐');
-    console.log('│ ⚠️  TOOL PERMISSION CONFIRMATION REQUIRED                    │');
-    console.log('├─────────────────────────────────────────────────────────────┤');
-    console.log(`│ Tool:        ${req.toolName}`);
-    console.log(`│ Risk Level:  ${req.riskLevel.toUpperCase()}`);
-    console.log(`│ Permissions: ${req.permissionClasses.join(', ')}`);
-    console.log(`│ Mode:        ${req.activeMode}`);
-    if (req.parameters && Object.keys(req.parameters).length > 0) {
-      console.log(`│ Parameters:  ${JSON.stringify(req.parameters)}`);
-    }
-    console.log('└─────────────────────────────────────────────────────────────┘');
-    const answer = await rl.question('Proceed with execution? [y/N]: ');
+    console.log(
+      formatConfirmationCard({
+        toolName: req.toolName,
+        riskLevel: req.riskLevel,
+        permissionClasses: req.permissionClasses,
+        activeMode: req.activeMode,
+        parameters: req.parameters,
+      })
+    );
+    const answer = await rl.question(`  ${colors.bold('Proceed with execution?')} [y/N]: `);
     rl.close();
     return answer.trim().toLowerCase() === 'y' || answer.trim().toLowerCase() === 'yes';
   },
@@ -119,39 +147,39 @@ function renderReasoningCallouts(reasoning: any) {
   if (!reasoning) return;
 
   if (reasoning.opposition?.oppose) {
-    console.log('\n┌─────────────────────────────────────────────────────────────┐');
-    console.log('│ 🛡️  MAAYA OPPOSITION                                          │');
-    console.log('├─────────────────────────────────────────────────────────────┤');
-    console.log(`│ ${reasoning.opposition.reason}`);
-    console.log('│');
-    console.log(`│ Recommendation: ${reasoning.opposition.recommendation}`);
-    console.log('└─────────────────────────────────────────────────────────────┘\n');
+    const lines = [
+      `${glyphs.shield}  ${colors.bold(colors.danger('MAAYA OPPOSITION'))}`,
+      divider(56),
+      colors.white(reasoning.opposition.reason),
+      '',
+      `${colors.bold('Recommendation:')} ${colors.yellow(reasoning.opposition.recommendation)}`,
+    ];
+    console.log('\n' + drawBox(lines, { width: 60, borderColor: colors.red }) + '\n');
   }
 
   if (reasoning.insight) {
-    console.log('\n┌─────────────────────────────────────────────────────────────┐');
-    console.log(`│ 💡 MAAYA INSIGHT: ${reasoning.insight.title}`);
-    console.log('├─────────────────────────────────────────────────────────────┤');
-    console.log(`│ ${reasoning.insight.summary}`);
-    if (reasoning.insight.evidence?.length > 0) {
-      console.log(`│ Evidence: ${reasoning.insight.evidence.join('; ')}`);
-    }
-    console.log(`│ Recommendation: ${reasoning.insight.recommendation}`);
-    console.log('└─────────────────────────────────────────────────────────────┘\n');
+    console.log(
+      formatInsightBlock(
+        `${colors.bold(reasoning.insight.title)}\n${reasoning.insight.summary}\n\n${colors.bold('Recommendation:')} ${reasoning.insight.recommendation}`,
+        reasoning.insight.evidence
+      )
+    );
   }
 
   if (reasoning.tutorCheck?.isTutorMode && reasoning.tutorCheck.recommendation) {
-    console.log('\n┌─────────────────────────────────────────────────────────────┐');
-    console.log('│ 🎓 MAAYA TUTOR GUIDANCE                                      │');
-    console.log('├─────────────────────────────────────────────────────────────┤');
-    console.log(`│ ${reasoning.tutorCheck.recommendation}`);
+    const lines = [
+      `${glyphs.books}  ${colors.bold(colors.magenta('MAAYA TUTOR GUIDANCE'))}`,
+      divider(56),
+      colors.white(reasoning.tutorCheck.recommendation),
+    ];
     if (reasoning.tutorCheck.socraticQuestions?.length > 0) {
-      console.log('│ Socratic Inquiries:');
+      lines.push('');
+      lines.push(colors.bold('Socratic Inquiries:'));
       for (const q of reasoning.tutorCheck.socraticQuestions) {
-        console.log(`│   • ${q}`);
+        lines.push(`  ${glyphs.bullet} ${colors.muted(q)}`);
       }
     }
-    console.log('└─────────────────────────────────────────────────────────────┘\n');
+    console.log('\n' + drawBox(lines, { width: 60, borderColor: colors.magenta }) + '\n');
   }
 }
 
@@ -160,33 +188,33 @@ core.on('reasoning', renderReasoningCallouts);
 program
   .command('chat')
   .description('Start interactive chat session with MAAYA')
-  .option('-m, --mode <mode>', 'Session mode: work | personal | study', 'work')
+  .option('-m, --mode <mode>', 'Session mode: work | personal | study')
   .option('-p, --provider <provider>', 'Model provider: ollama | groq | openrouter | lmstudio | mock')
   .action(async (options) => {
     try {
       configureProvider(options.provider);
     } catch (err: any) {
-      console.error(`\n❌ Configuration Error: ${err.message}\n`);
+      console.error(formatActionableError(err));
       process.exit(1);
     }
 
     const validModes: Mode[] = ['work', 'personal', 'study'];
-    const initialMode: Mode = validModes.includes(options.mode as Mode) ? (options.mode as Mode) : 'work';
+    const defMode = getDefaultMode() as Mode;
+    const initialMode: Mode = validModes.includes(options.mode as Mode) ? (options.mode as Mode) : defMode;
     const session = core.createSession(initialMode);
-    const activeProvider = (core.modelProvider as any).name || 'unknown';
 
-    console.log(`\n🤖 MAAYA initialized [Mode: ${session.mode} | Provider: ${activeProvider}]`);
-    console.log("Type your message, '/mode <work|personal|study>' to switch, or 'exit' to quit.\n");
+    console.log(drawHeader(session.mode, 'ONLINE'));
+    console.log(`Type your message, ${colors.bold('/mode <work|personal|study>')} to switch, or ${colors.bold('exit')} to quit.\n`);
 
     const rl = readline.createInterface({ input, output });
 
     while (true) {
-      const line = await rl.question(`[${session.mode}] > `);
+      const line = await rl.question(`${formatModeBadge(session.mode)} > `);
       const trimmed = line.trim();
 
       if (!trimmed) continue;
       if (trimmed.toLowerCase() === 'exit' || trimmed.toLowerCase() === 'quit') {
-        console.log('Session ended.');
+        console.log(`\n${colors.muted('Session ended. Have a productive day.')}\n`);
         break;
       }
 
@@ -194,43 +222,44 @@ program
         const targetMode = trimmed.slice(6).trim() as Mode;
         if (validModes.includes(targetMode)) {
           core.setMode(session.id, targetMode);
-          console.log(`Switched to ${targetMode} mode.\n`);
+          console.log(`\n${glyphs.check} Switched to ${formatModeBadge(targetMode)} mode.\n`);
         } else {
-          console.log(`Invalid mode. Available modes: ${validModes.join(', ')}\n`);
+          console.log(`\n${glyphs.cross} Invalid mode. Available modes: ${validModes.map((m) => formatModeBadge(m)).join(', ')}\n`);
         }
         continue;
       }
 
-      output.write('MAAYA: ');
+      output.write(`\n${colors.bold('MAAYA')}: `);
       try {
         for await (const chunk of core.handleMessageStream(trimmed, session.id)) {
           output.write(chunk);
         }
         output.write('\n\n');
       } catch (err: any) {
-        console.error(`\n❌ [${activeProvider} error]: ${err.message}\n`);
+        console.error(formatActionableError(err));
       }
     }
 
     rl.close();
+    await closePool();
   });
 
 program
   .command('ask <question>')
   .description('Ask MAAYA a single query')
-  .option('-m, --mode <mode>', 'Session mode: work | personal | study', 'work')
+  .option('-m, --mode <mode>', 'Session mode: work | personal | study')
   .option('-p, --provider <provider>', 'Model provider: ollama | groq | openrouter | lmstudio | mock')
   .action(async (question, options) => {
     try {
       configureProvider(options.provider);
     } catch (err: any) {
-      console.error(`❌ Configuration Error: ${err.message}`);
+      console.error(formatActionableError(err));
       process.exit(1);
     }
 
     const validModes: Mode[] = ['work', 'personal', 'study'];
-    const mode: Mode = validModes.includes(options.mode as Mode) ? (options.mode as Mode) : 'work';
-    const activeProvider = (core.modelProvider as any).name || 'unknown';
+    const defMode = getDefaultMode() as Mode;
+    const mode: Mode = validModes.includes(options.mode as Mode) ? (options.mode as Mode) : defMode;
 
     try {
       for await (const chunk of core.handleMessageStream(question, undefined, mode)) {
@@ -238,109 +267,137 @@ program
       }
       output.write('\n');
     } catch (err: any) {
-      console.error(`❌ [${activeProvider} error]: ${err.message}`);
+      console.error(formatActionableError(err));
       process.exit(1);
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('today')
+  .description('Prioritized daily command-center briefing synthesized from business, memory, and study')
+  .option('-m, --mode <mode>', 'Target mode: work | personal | study')
+  .action(async (options) => {
+    try {
+      const mode = options.mode || getDefaultMode();
+      const briefing = await generateTodayBriefing(getPool(), mode);
+      console.log(formatTodayBriefing(briefing));
+    } catch (err: any) {
+      console.error(formatActionableError(err));
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('status')
+  .description('Show current mode, provider configuration, database connectivity, and operational metrics')
+  .action(async () => {
+    try {
+      const snapshot = await getSystemStatus(getPool());
+      console.log(formatSystemStatus(snapshot));
+    } catch (err: any) {
+      console.error(formatActionableError(err));
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('decisions [query]')
+  .description('Inspect recorded architectural and operational decisions log')
+  .action(async (query) => {
+    try {
+      const decisionsPath = join(__dirname, '../../..', 'DECISIONS.md');
+      const records = parseDecisionsFile(decisionsPath);
+      console.log(formatDecisionsList(records, query));
+    } catch (err: any) {
+      console.error(formatActionableError(err));
     }
   });
 
 program
   .command('reason <proposal>')
   .description('Run deep agent reasoning, opposition, and insight analysis on a proposal')
-  .option('-m, --mode <mode>', 'Session mode: work | personal | study', 'work')
+  .option('-m, --mode <mode>', 'Session mode: work | personal | study')
   .option('-p, --provider <provider>', 'Model provider: ollama | groq | openrouter | lmstudio | mock')
   .action(async (proposal, options) => {
     try {
       configureProvider(options.provider);
     } catch (err: any) {
-      console.error(`❌ Configuration Error: ${err.message}`);
+      console.error(formatActionableError(err));
       process.exit(1);
     }
 
     const validModes: Mode[] = ['work', 'personal', 'study'];
-    const mode: Mode = validModes.includes(options.mode as Mode) ? (options.mode as Mode) : 'work';
+    const defMode = getDefaultMode() as Mode;
+    const mode: Mode = validModes.includes(options.mode as Mode) ? (options.mode as Mode) : defMode;
 
-    console.log(`\n🧠 Analyzing proposal under [${mode}] mode: "${proposal}"...\n`);
+    console.log(`\n${glyphs.sparkle} Analyzing proposal under ${formatModeBadge(mode)}: "${colors.highlight(proposal)}"\n`);
 
     try {
       const res = await core.handleMessage(proposal, undefined, mode);
       const reasoning = res.context.reasoning;
 
       if (!reasoning) {
-        console.log('⚡ Request was classified as simple query; deep reasoning was bypassed.');
-        console.log(`Response: ${res.response}\n`);
+        console.log(`${glyphs.info} Request was classified as simple query; deep reasoning bypassed.`);
+        console.log(`\n${colors.bold('Response:')} ${res.response}\n`);
         return;
       }
 
-      console.log('─'.repeat(70));
+      console.log(divider(60));
       if (reasoning.decisionProposal) {
-        console.log(`📌 Intent: ${reasoning.decisionProposal.intent.toUpperCase()} (Decision: ${reasoning.decisionProposal.isDecision ? 'YES' : 'NO'}, Stakes: ${reasoning.decisionProposal.stakes})`);
+        console.log(
+          `📌 Intent: ${colors.bold(reasoning.decisionProposal.intent.toUpperCase())} (Decision: ${reasoning.decisionProposal.isDecision ? colors.success('YES') : colors.muted('NO')}, Stakes: ${colors.warning(reasoning.decisionProposal.stakes)})`
+        );
         if (reasoning.decisionProposal.assumptions?.length > 0) {
           console.log('\n🔍 Assumptions Identified:');
           for (const a of reasoning.decisionProposal.assumptions) {
-            console.log(`   - ${a}`);
+            console.log(`   ${glyphs.bullet} ${a}`);
           }
         }
       }
 
       if (reasoning.opposition?.oppose) {
-        console.log('\n🛡️  Opposition Triggered:');
-        console.log(`   ${reasoning.opposition.reason}`);
-        if (reasoning.opposition.risksIdentified?.length > 0) {
-          console.log('   Risks:');
-          for (const r of reasoning.opposition.risksIdentified) {
-            console.log(`     • ${r}`);
-          }
-        }
-        if (reasoning.opposition.alternativesConsidered?.length > 0) {
-          console.log('   Alternatives:');
-          for (const alt of reasoning.opposition.alternativesConsidered) {
-            console.log(`     • ${alt}`);
-          }
-        }
-        console.log(`   Recommendation: ${reasoning.opposition.recommendation}`);
+        const lines = [
+          `${glyphs.shield}  ${colors.bold(colors.danger('MAAYA OPPOSITION TRIGGERED'))}`,
+          divider(56),
+          colors.white(reasoning.opposition.reason),
+          '',
+          `${colors.bold('Recommendation:')} ${colors.yellow(reasoning.opposition.recommendation)}`,
+        ];
+        console.log('\n' + drawBox(lines, { width: 60, borderColor: colors.red }) + '\n');
       }
 
       if (reasoning.insight) {
-        console.log(`\n💡 MAAYA Insight: ${reasoning.insight.title}`);
-        console.log(`   ${reasoning.insight.summary}`);
-        if (reasoning.insight.evidenceCitations?.length > 0) {
-          console.log(`   Evidence: ${reasoning.insight.evidenceCitations.join('; ')}`);
-        }
-        console.log(`   Recommendation: ${reasoning.insight.recommendation}`);
+        console.log(
+          formatInsightBlock(
+            `${colors.bold(reasoning.insight.title)}\n${reasoning.insight.summary}\n\n${colors.bold('Recommendation:')} ${reasoning.insight.recommendation}`,
+            reasoning.insight.evidenceCitations
+          )
+        );
       }
 
-      if (reasoning.tutorCheck?.isTutorMode) {
-        console.log('\n🎓 Tutor Guidance:');
-        if (reasoning.tutorCheck.recommendation) {
-          console.log(`   ${reasoning.tutorCheck.recommendation}`);
-        }
-        if (reasoning.tutorCheck.socraticQuestions?.length > 0) {
-          console.log('   Socratic Questions:');
-          for (const q of reasoning.tutorCheck.socraticQuestions) {
-            console.log(`     • ${q}`);
-          }
-        }
-      }
-
-      if (reasoning.uncertaintyNotes) {
-        console.log(`\n📊 Uncertainty Calibration:\n   "${reasoning.uncertaintyNotes}"`);
+      if (reasoning.tutorCheck?.isTutorMode && reasoning.tutorCheck.recommendation) {
+        const lines = [
+          `${glyphs.books}  ${colors.bold(colors.magenta('TUTOR GUIDANCE'))}`,
+          divider(56),
+          colors.white(reasoning.tutorCheck.recommendation),
+        ];
+        console.log('\n' + drawBox(lines, { width: 60, borderColor: colors.magenta }) + '\n');
       }
 
       if (reasoning.criticReview?.invoked) {
-        console.log(`\n🧐 Critic Review: ${reasoning.criticReview.passed ? 'PASSED' : 'FLAGGED'} (${reasoning.criticReview.triggerReason})`);
-        if (reasoning.criticReview.critique) {
-          console.log(`   Critique: ${reasoning.criticReview.critique}`);
-        }
+        console.log(
+          `\n🧐 Critic Review: ${reasoning.criticReview.passed ? colors.success('PASSED') : colors.warning('FLAGGED')} (${reasoning.criticReview.triggerReason})`
+        );
       }
 
-      if (reasoning.synthesizedPlan) {
-        console.log(`\n📋 Synthesized Plan:\n${reasoning.synthesizedPlan}`);
-      }
-
-      console.log('─'.repeat(70));
-      console.log(`\n💬 Assistant Response:\n${res.response}\n`);
+      console.log(divider(60));
+      console.log(`\n${colors.bold('MAAYA Response:')}\n${res.response}\n`);
     } catch (err: any) {
-      console.error(`❌ Reasoning error: ${err.message}`);
+      console.error(formatActionableError(err));
       process.exit(1);
     } finally {
       await closePool();
@@ -349,22 +406,68 @@ program
 
 program
   .command('doctor')
-  .description('Check environment, database, and system status')
+  .description('Comprehensive environment, database, and system diagnostics')
   .action(async () => {
-    console.log('Checking MAAYA System...');
-    console.log('✅ Core Runtime initialized.');
-    console.log(`✅ Default Modes registered: ${core.modeRegistry.getAll().map(m => m.name).join(', ')}`);
-    console.log(`✅ Configured Model Providers: ${registry.getAll().map(p => `${p.name} (${p.isLocal ? 'local' : 'cloud'})`).join(', ')}`);
-    console.log(`✅ Active Default Provider: ${(core.modelProvider as any).name}`);
-    console.log(`✅ Network Mode: ${registry.networkMode}`);
+    console.log(drawHeader(getDefaultMode(), 'DIAGNOSTIC PREFLIGHT'));
+    console.log(`  ${glyphs.check} Core Runtime:             ${colors.success('INITIALIZED')}`);
+    console.log(`  ${glyphs.check} Default Modes:            ${colors.cyan(core.modeRegistry.getAll().map((m) => m.name).join(', '))}`);
+    console.log(`  ${glyphs.check} Configured Providers:     ${colors.highlight(registry.getAll().map((p) => `${p.name} (${p.isLocal ? 'local' : 'cloud'})`).join(', '))}`);
+    console.log(`  ${glyphs.check} Active Provider:          ${colors.bold(colors.green((core.modelProvider as any).name))}`);
+    console.log(`  ${glyphs.check} Network Mode:             ${colors.highlight(registry.networkMode)}`);
 
     const dbHealth = await testConnection();
     if (dbHealth.ok) {
-      console.log('✅ PostgreSQL connected & pgvector operational.');
+      console.log(`  ${glyphs.check} PostgreSQL & pgvector:    ${colors.success('CONNECTED & OPERATIONAL')}\n`);
     } else {
-      console.log(`⚠️ PostgreSQL offline or unconfigured: ${dbHealth.error}`);
+      console.log(`  ${glyphs.cross} PostgreSQL Connection:    ${colors.danger('UNREACHABLE')}`);
+      console.log(formatActionableError(new Error(dbHealth.error || 'Connection failed')));
     }
     await closePool();
+  });
+
+// ==========================================
+// Future Phase Stubs (Phase 10, 12, 14)
+// ==========================================
+program
+  .command('voice')
+  .description('Hands-free conversational voice companion (Phase 10)')
+  .action(() => {
+    console.log(formatStubMessage(stubs.voice));
+  });
+
+program
+  .command('setup')
+  .description('Interactive onboarding and configuration wizard (Phase 14)')
+  .action(() => {
+    console.log(formatStubMessage(stubs.setup));
+  });
+
+program
+  .command('backup')
+  .description('Point-in-time state backup and database snapshot (Phase 12)')
+  .action(() => {
+    console.log(formatStubMessage(stubs.backup));
+  });
+
+program
+  .command('restore')
+  .description('Disaster recovery and state restoration from snapshot archive (Phase 12)')
+  .action(() => {
+    console.log(formatStubMessage(stubs.restore));
+  });
+
+program
+  .command('export')
+  .description('Export persistent memories and business entities in open formats (Phase 12)')
+  .action(() => {
+    console.log(formatStubMessage(stubs.export));
+  });
+
+program
+  .command('costs')
+  .description('Token usage and provider cost analytics dashboard (Phase 12)')
+  .action(() => {
+    console.log(formatStubMessage(stubs.costs));
   });
 
 // ==========================================
@@ -764,23 +867,28 @@ program
       const clients = await biz.getClients(options.mode);
       const filtered = options.status ? clients.filter((c) => c.status === options.status) : clients;
 
-      console.log(`\n🏢 Business Clients (${filtered.length}):`);
+      console.log(`\n🏢 ${colors.bold('Business Clients')} (${filtered.length}):`);
+      console.log(divider(60));
       if (filtered.length === 0) {
-        console.log('   (No clients registered)\n');
+        console.log(`   ${colors.muted('(No clients registered)')}\n`);
         return;
       }
 
       for (const c of filtered) {
         const latestReq = await biz.clients.getLatestRequirementForClient(c.id);
-        console.log(`• ${c.name} [${c.status.toUpperCase()}]${c.company ? ` - ${c.company}` : ''}`);
-        if (c.email || c.phone) console.log(`  Contact: ${[c.email, c.phone].filter(Boolean).join(' | ')}`);
+        const statusBadge =
+          c.status === 'active'
+            ? colors.success(`[${c.status.toUpperCase()}]`)
+            : colors.muted(`[${c.status.toUpperCase()}]`);
+        console.log(`${glyphs.bullet} ${colors.highlight(c.name)} ${statusBadge}${c.company ? ` - ${colors.muted(c.company)}` : ''}`);
+        if (c.email || c.phone) console.log(`  Contact: ${colors.muted([c.email, c.phone].filter(Boolean).join(' | '))}`);
         if (latestReq) {
-          console.log(`  Last Requirement: "${latestReq.title}" [${latestReq.status}] (${latestReq.createdAt.toLocaleDateString()})`);
+          console.log(`  Last Requirement: "${colors.white(latestReq.title)}" [${latestReq.status}] (${latestReq.createdAt.toLocaleDateString()})`);
         }
       }
-      console.log();
+      console.log(divider(60) + '\n');
     } catch (err: any) {
-      console.error(`\n❌ Error: ${err.message}\n`);
+      console.error(formatActionableError(err));
       process.exit(1);
     } finally {
       await closePool();
@@ -799,27 +907,32 @@ program
       const filtered = options.status ? projects.filter((p) => p.status === options.status) : projects;
       const blockers = await biz.projects.getBlockingTasks();
 
-      console.log(`\n📁 Business Projects (${filtered.length}):`);
+      console.log(`\n📁 ${colors.bold('Business Projects')} (${filtered.length}):`);
+      console.log(divider(60));
       if (filtered.length === 0) {
-        console.log('   (No projects found)\n');
+        console.log(`   ${colors.muted('(No projects found)')}\n`);
         return;
       }
 
       for (const p of filtered) {
         const projectBlockers = blockers.filter((b) => b.projectId === p.id);
-        console.log(`• ${p.name} [${p.status.toUpperCase()}]${p.budget ? ` - Budget: ₹${p.budget.toLocaleString('en-IN')}` : ''}`);
-        if (p.overview) console.log(`  Overview: ${p.overview}`);
-        if (p.deadline) console.log(`  Deadline: ${p.deadline.toLocaleDateString()}`);
+        const statusBadge =
+          p.status === 'active'
+            ? colors.success(`[${p.status.toUpperCase()}]`)
+            : colors.muted(`[${p.status.toUpperCase()}]`);
+        console.log(`${glyphs.bullet} ${colors.highlight(p.name)} ${statusBadge}${p.budget ? ` - Budget: ${colors.highlight('₹' + p.budget.toLocaleString('en-IN'))}` : ''}`);
+        if (p.overview) console.log(`  Overview: ${colors.muted(p.overview)}`);
+        if (p.deadline) console.log(`  Deadline: ${colors.cyan(p.deadline.toLocaleDateString())}`);
         if (projectBlockers.length > 0) {
-          console.log(`  ⚠️  Blocking Tasks (${projectBlockers.length}):`);
+          console.log(`  ${glyphs.warning}  ${colors.warning(`Blocking Tasks (${projectBlockers.length}):`)}`);
           for (const b of projectBlockers) {
             console.log(`     - [${b.priority.toUpperCase()}] ${b.title} (Status: ${b.status})`);
           }
         }
       }
-      console.log();
+      console.log(divider(60) + '\n');
     } catch (err: any) {
-      console.error(`\n❌ Error: ${err.message}\n`);
+      console.error(formatActionableError(err));
       process.exit(1);
     } finally {
       await closePool();
@@ -836,26 +949,33 @@ program
       const summary = await biz.getFinancialSummary(options.mode);
       const overdues = await biz.finance.getOverdueReceivables();
 
-      console.log('\n💰 Financial Overview:');
-      console.log(`   Total Receivables:   ₹${summary.totalReceivables.toLocaleString('en-IN')}`);
-      console.log(`   Pending Receivables: ₹${summary.pendingReceivables.toLocaleString('en-IN')}`);
-      console.log(`   Overdue Receivables: ₹${summary.overdueReceivables.toLocaleString('en-IN')} (${overdues.length} items)`);
-      console.log(`   Paid Receivables:    ₹${summary.paidReceivables.toLocaleString('en-IN')}`);
-      console.log(`   Total Payables:      ₹${summary.totalPayables.toLocaleString('en-IN')}`);
-      console.log(`   Net Position:        ₹${summary.netCashFlow.toLocaleString('en-IN')}`);
+      const lines = [
+        `${colors.bold('FINANCIAL OVERVIEW')}`,
+        divider(56),
+        `Total Receivables:   ${colors.highlight('₹' + summary.totalReceivables.toLocaleString('en-IN'))}`,
+        `Pending Receivables: ${colors.highlight('₹' + summary.pendingReceivables.toLocaleString('en-IN'))}`,
+        `Overdue Receivables: ${summary.overdueReceivables > 0 ? colors.danger('₹' + summary.overdueReceivables.toLocaleString('en-IN')) : colors.muted('₹0')} (${overdues.length} items)`,
+        `Paid Receivables:    ${colors.success('₹' + summary.paidReceivables.toLocaleString('en-IN'))}`,
+        `Total Payables:      ${colors.highlight('₹' + summary.totalPayables.toLocaleString('en-IN'))}`,
+        `Net Position:        ${summary.netCashFlow >= 0 ? colors.success('₹' + summary.netCashFlow.toLocaleString('en-IN')) : colors.danger('₹' + summary.netCashFlow.toLocaleString('en-IN'))}`,
+      ];
+
       if (summary.unconfirmedCount > 0) {
-        console.log(`   ⚠️  Pending Confirmation: ${summary.unconfirmedCount} transactions require confirmation`);
+        lines.push('');
+        lines.push(`${glyphs.warning}  ${colors.warning(`Pending Confirmation: ${summary.unconfirmedCount} transactions`)}`);
       }
 
+      console.log('\n' + drawBox(lines, { width: 60, borderColor: colors.green }) + '\n');
+
       if (overdues.length > 0) {
-        console.log('\n⚠️  Overdue Receivables:');
+        console.log(`  ${glyphs.warning}  ${colors.danger('Overdue Receivables:')}`);
         for (const r of overdues) {
-          console.log(`   • ₹${r.amount.toLocaleString('en-IN')} - ${r.title} (Due: ${r.dueDate.toLocaleDateString()})`);
+          console.log(`     ${glyphs.bullet} ₹${r.amount.toLocaleString('en-IN')} - ${colors.highlight(r.title)} (Due: ${r.dueDate.toLocaleDateString()})`);
         }
+        console.log('');
       }
-      console.log();
     } catch (err: any) {
-      console.error(`\n❌ Error: ${err.message}\n`);
+      console.error(formatActionableError(err));
       process.exit(1);
     } finally {
       await closePool();
@@ -875,21 +995,26 @@ program
         comms = await biz.commitments.getOverdueCommitments();
       }
 
-      console.log(`\n🤝 Commitments (${comms.length}):`);
+      console.log(`\n🤝 ${colors.bold('Commitments')} (${comms.length}):`);
+      console.log(divider(60));
       if (comms.length === 0) {
-        console.log('   (No commitments found)\n');
+        console.log(`   ${colors.muted('(No commitments found)')}\n`);
         return;
       }
 
       for (const c of comms) {
         const isOverdue = c.status === 'pending' && new Date(c.dueAt).getTime() < Date.now();
-        const tag = isOverdue ? '⚠️ OVERDUE' : c.status.toUpperCase();
-        console.log(`• [${tag}] "${c.action}"${c.person ? ` (Person: ${c.person})` : ''}`);
-        console.log(`  Due: ${c.dueAt.toLocaleString()}`);
+        const tag = isOverdue
+          ? colors.danger('! OVERDUE')
+          : c.status === 'fulfilled'
+          ? colors.success('✓ FULFILLED')
+          : colors.cyan('→ PENDING');
+        console.log(`${tag} ${colors.highlight(c.action)}${c.person ? ` ${colors.muted(`(${c.person})`)}` : ''}`);
+        console.log(`  Due: ${colors.muted(new Date(c.dueAt).toLocaleString())}`);
       }
-      console.log();
+      console.log(divider(60) + '\n');
     } catch (err: any) {
-      console.error(`\n❌ Error: ${err.message}\n`);
+      console.error(formatActionableError(err));
       process.exit(1);
     } finally {
       await closePool();
@@ -904,14 +1029,19 @@ program
   .description('List all registered tools, descriptions, and permission levels')
   .action(async () => {
     const tools = toolRegistry.list();
-    console.log(`\n🛠️  Registered Tools (${tools.length}):`);
-    console.log('─'.repeat(80));
+    console.log(`\n🛠️  ${colors.bold('Registered Tools')} (${tools.length}):`);
+    console.log(divider(70));
     for (const t of tools) {
-      const riskBadge = t.riskLevel === 'high' ? '🔴 HIGH' : t.riskLevel === 'medium' ? '🟡 MED ' : '🟢 LOW ';
-      console.log(`• ${t.name.padEnd(20)} [${riskBadge}] [${t.permissions.join(', ')}]`);
+      const riskBadge =
+        t.riskLevel === 'high'
+          ? colors.danger('🔴 HIGH')
+          : t.riskLevel === 'medium'
+          ? colors.warning('🟡 MED ')
+          : colors.success('🟢 LOW ');
+      console.log(`${glyphs.bullet} ${colors.highlight(t.name.padEnd(20))} [${riskBadge}] ${colors.muted(`[${t.permissions.join(', ')}]`)}`);
       console.log(`  ${t.description}`);
     }
-    console.log('─'.repeat(80) + '\n');
+    console.log(divider(70) + '\n');
   });
 
 program
@@ -929,28 +1059,38 @@ program
 
       const filtered = options.mode ? records.filter((r) => r.activeMode === options.mode) : records;
 
-      console.log(`\n📜 Tool Audit Trail (${filtered.length} entries):`);
-      console.log('─'.repeat(90));
+      console.log(`\n📜 ${colors.bold('Tool Audit Trail')} (${filtered.length} entries):`);
+      console.log(divider(75));
       if (filtered.length === 0) {
-        console.log('   (No audit logs found)\n');
+        console.log(`   ${colors.muted('(No audit logs found)')}\n`);
         return;
       }
 
       for (const r of filtered) {
         const timeStr = r.timestamp ? new Date(r.timestamp).toISOString() : 'unknown';
-        const statusBadge = r.status === 'success' ? '✅ SUCCESS' : r.status === 'denied' ? '🛑 DENIED ' : '❌ FAILED ';
-        const appBadge = r.userApproval === 'auto' ? 'AUTO' : r.userApproval === 'granted' ? 'APPROVED' : 'DENIED';
-        console.log(`[${timeStr}] ${statusBadge} | ${r.toolName.padEnd(18)} | Mode: ${r.activeMode.padEnd(8)} | Approval: ${appBadge}`);
+        const statusBadge =
+          r.status === 'success'
+            ? colors.success('✓ SUCCESS')
+            : r.status === 'denied'
+            ? colors.danger('✗ DENIED ')
+            : colors.danger('✗ FAILED ');
+        const appBadge =
+          r.userApproval === 'auto'
+            ? colors.muted('AUTO')
+            : r.userApproval === 'granted'
+            ? colors.success('APPROVED')
+            : colors.danger('DENIED');
+        console.log(`[${timeStr}] ${statusBadge} | ${colors.highlight(r.toolName.padEnd(18))} | Mode: ${r.activeMode.padEnd(8)} | Approval: ${appBadge}`);
         if (r.arguments && Object.keys(r.arguments).length > 0) {
-          console.log(`  Args:   ${JSON.stringify(r.arguments)}`);
+          console.log(`  Args:   ${colors.muted(JSON.stringify(r.arguments))}`);
         }
         if (r.error) {
-          console.log(`  Error:  ${r.error}`);
+          console.log(`  Error:  ${colors.danger(r.error)}`);
         }
       }
-      console.log('─'.repeat(90) + '\n');
+      console.log(divider(75) + '\n');
     } catch (err: any) {
-      console.error(`\n❌ Failed to query audit logs: ${err.message}\n`);
+      console.error(formatActionableError(err));
     } finally {
       await closePool();
     }
@@ -968,21 +1108,26 @@ program
           return;
         }
         setDefaultMode(normalized);
-        console.log(`\n🔄 Default mode switched to: [${normalized.toUpperCase()}]`);
+        console.log(`\n🔄 Default mode switched to: ${formatModeBadge(normalized)}`);
       } else {
         const current = getDefaultMode();
-        console.log(`\n🎯 Current default mode: [${current.toUpperCase()}]`);
+        console.log(`\n🎯 Current default mode: ${formatModeBadge(current)}`);
       }
       const active = getDefaultMode();
-      const core = new MaayaCore();
-      const config = core.modeRegistry.get(active);
-      console.log('─'.repeat(60));
-      console.log(`• Description: ${config.description}`);
-      console.log(`• Tone:        ${config.tone}`);
-      console.log(`• Opposition:  ${config.opposition ? 'ENABLED' : 'DISABLED'}`);
-      console.log(`• Insight:     ${config.insight ? 'ENABLED' : 'DISABLED'}`);
-      console.log(`• Tutor Check: ${config.tutorCheck ? 'ENABLED' : 'DISABLED'}`);
-      console.log('─'.repeat(60) + '\n');
+      const coreInst = new MaayaCore();
+      const config = coreInst.modeRegistry.get(active);
+
+      const lines = [
+        `${colors.bold('OPERATING MODE CONFIGURATION')}`,
+        divider(56),
+        `Active Mode:   ${formatModeBadge(active)}`,
+        `Description:   ${config.description}`,
+        `Tone / Style:  ${colors.highlight(config.tone)}`,
+        `Opposition:    ${config.opposition ? colors.success('ENABLED') : colors.muted('DISABLED')}`,
+        `Insight:       ${config.insight ? colors.success('ENABLED') : colors.muted('DISABLED')}`,
+        `Tutor Check:   ${config.tutorCheck ? colors.magenta('ENABLED') : colors.muted('DISABLED')}`,
+      ];
+      console.log('\n' + drawBox(lines, { width: 60, borderColor: colors.cyan }) + '\n');
     } finally {
       await closePool();
     }
