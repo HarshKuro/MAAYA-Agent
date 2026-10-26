@@ -1,0 +1,18 @@
+{
+  "name": "@maaya/study",
+  "version": "0.1.0",
+  "description": "MAAYA Study Mode Learning OS, Spaced Repetition, and Grounded Tutoring",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@maaya/config": "*",
+    "@maaya/core": "*",
+    "@maaya/memory": "*",
+    "@maaya/rag": "*",
+    "pg": "^8.12.0"
+  }
+}
