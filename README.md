@@ -1,83 +1,187 @@
 # MAAYA — Personal AI Operating Agent
 
+```
+╭────────────────────────────────────────────────────────╮
+│ MAAYA                                                  │
+│ Personal Intelligence System                           │
+│ Operating Modes: WORK | PERSONAL | STUDY               │
+╰────────────────────────────────────────────────────────╯
+  ● ONLINE
+```
+
 > *"MAAYA should remember enough to know you, understand enough to challenge you, and have enough tools to help you act."*
 
-MAAYA is an open-source, production-grade personal AI operating agent. Acting like a Chief of Staff, senior technical advisor, and personal operating system, MAAYA runs natively on your machine with persistent memory, multi-provider model routing, domain-scoped data isolation, and deep host integration.
+MAAYA is an open-source, production-grade personal AI operating agent designed as a Chief of Staff, senior technical advisor, and operating system. Operating natively in the terminal with persistent memory, multi-provider model routing, domain-scoped data isolation, and deep host integration, MAAYA is a private command center tailored for founders, engineers, and researchers.
 
 ---
 
-## Highlights
+## Architecture & Subsystems
 
-* **Persistent Memory & Hybrid RAG**: PostgreSQL 16 + `pgvector` dense vector search combined with `pg_trgm` lexical search and Reciprocal Rank Fusion.
-* **Domain-Isolated Modes**:
-  * `work`: Chief-of-Staff demeanor, proactive insights, decision opposition, commitments and CRM tracking.
-  * `personal`: Relaxed, conversational, no proactive nudges, strict isolation from business entities.
-  * `study`: Spaced-repetition tutoring with fact + example + misconception breakdown.
-* **Local-First & Multi-Model**: Seamlessly switch between local models (via Ollama) and cloud providers (OpenRouter, OpenAI-compatible) with token and cost tracking.
-* **Host Control & Security**: Native filesystem and terminal tools gated by a 3-tier permission engine (`AUTO`, `ASK`, `ALWAYS ASK`) with tamper-evident audit logs.
-* **One-Way Obsidian Sync**: Auto-exports structured insights and memories to `<vault>/MAAYA/` without risk of sync conflicts.
-* **Voice Companion**: Low-latency speech-to-text (STT) and text-to-speech (TTS) streaming.
-* **No Web Dashboard**: Pure CLI/TUI and voice-native experience.
+```
+                                  ┌────────────────────────┐
+                                  │   MAAYA CLI / VOICE    │
+                                  │   (Unified UI Theme)   │
+                                  └───────────┬────────────┘
+                                              │
+                      ┌───────────────────────┴───────────────────────┐
+                      ▼                                               ▼
+         ┌─────────────────────────┐                     ┌─────────────────────────┐
+         │     Operating Modes     │                     │     Host Capabilities   │
+         │  • WORK (Chief of Staff)│                     │  • 3-Tier Permissions   │
+         │  • PERSONAL (Relaxed)   │                     │  • Hard-Floor Sandboxing│
+         │  • STUDY (Tutor & SM-2) │                     │  • Durable Audit Trail  │
+         └────────────┬────────────┘                     └────────────┬────────────┘
+                      │                                               │
+                      ▼                                               ▼
+         ┌─────────────────────────┐                     ┌─────────────────────────┐
+         │     Reasoning Engine    │                     │   Business & Capture    │
+         │  • Multi-Step Pipeline  │                     │  • Clients & Projects   │
+         │  • Grounded Insights    │                     │  • Receivables & Cash   │
+         │  • Metrics-Based Oppose │                     │  • Zero-Model Capture   │
+         └────────────┬────────────┘                     └────────────┬────────────┘
+                      │                                               │
+                      └───────────────────────┬───────────────────────┘
+                                              ▼
+                               ┌─────────────────────────────┐
+                               │   PostgreSQL 16 + pgvector  │
+                               │   • Hybrid Reciprocal RAG   │
+                               │   • Provenance & Audit Log  │
+                               │   • Obsidian Vault Sync     │
+                               └─────────────────────────────┘
+```
+
+### 1. Operating Modes & Strict Domain Isolation
+* **`work`**: Chief-of-Staff posture. Briefs operational status, challenges risky assumptions citing live metrics (e.g., active projects, overdue receivables), and enforces missing-fact transparency.
+* **`personal`**: Relaxed, conversational companion. Strictly silences business entities and unsolicited critiques.
+* **`study`**: Pedagogical Socratic tutor. Delivers 4-part structured explanations (*Core Fact*, *Concrete Example*, *Common Misconception*, *Comprehension Check*) with SuperMemo SM-2 spaced repetition flashcards.
+
+### 2. Prioritized Daily Command Center (`maaya today`)
+Synthesizes business entities, overdue receivables, blocking tasks, due commitments, study flashcards, and inbox thoughts into a prioritized briefing ranked by MAAYA's judgment rather than a flat date list.
+
+### 3. Persistent Structured Memory & Correction Auditing
+PostgreSQL 16 + `pgvector` dense search + `pg_trgm` lexical search with Reciprocal Rank Fusion ($k=60$). Corrections are non-destructive: prior content is preserved in audit logs, and same-source memory confidence is automatically attenuated.
+
+### 4. Zero-Model Quick Capture Inbox & Offline Resilience
+`maaya note` captures thoughts in sub-milliseconds without triggering an LLM on the hot path. If PostgreSQL is offline, notes queue safely to `~/.maaya/offline_inbox.jsonl` and flush automatically upon reconnection.
+
+### 5. Host Tool Sandboxing & Permission Engine
+Host tools (`filesystem.*`, `terminal.*`, `git.*`, `memory.*`) are gated by a 3-tier security model:
+* `AUTO`: Read-only, safe inspections (`git.status`, `filesystem.read`).
+* `ASK`: Modifications requiring confirmation (`filesystem.write`, `git.commit`).
+* `ALWAYS_ASK`: Non-negotiable hard floors (`filesystem.delete`, destructive terminal actions).
+
+### 6. Obsidian Knowledge Vault Synchronization
+One-way, idempotent export strictly bounded to `<vault>/MAAYA/`. Tracks SHA-256 content hashes, detects vault drift, and excludes sensitive financial records.
 
 ---
 
 ## Quickstart
 
 ### Prerequisites
+* **Node.js 20+** (v22+ recommended)
+* **Docker & Docker Compose** (for PostgreSQL 16 + pgvector)
+* **Git**
 
-* Node.js 20+ (Node.js 24 recommended)
-* Git
-* Docker & Docker Compose (for PostgreSQL 16 + pgvector)
+### Installation & Launch
 
-### Setup
+```bash
+# 1. Clone the repository
+git clone https://github.com/HarshKuro/MAAYA-Agent.git
+cd MAAYA-Agent
 
-1. **Clone the repository and install dependencies**:
-   ```bash
-   git clone https://github.com/maaya-system/maaya.git
-   cd maaya
-   npm install
-   ```
+# 2. Install workspace dependencies
+npm install
 
-2. **Configure Environment**:
-   ```bash
-   cp .env.example .env
-   # Set POSTGRES_PASSWORD and your DATABASE_URL in .env
-   ```
+# 3. Configure local environment
+cp .env.example .env
+# Ensure DATABASE_URL=postgresql://maaya:maayapass@127.0.0.1:5434/maaya
+# Add GROQ_API_KEY=gsk_... or use local Ollama / LM Studio
 
-3. **Start Infrastructure (PostgreSQL 16 + pgvector)**:
-   ```bash
-   npm run db:up
-   ```
+# 4. Start PostgreSQL 16 with pgvector in Docker
+npm run db:up
 
-4. **Run the CLI**:
-   ```bash
-   npm run build
-   node apps/cli/dist/index.js --help
-   # or run during development:
-   npm run dev
-   ```
+# 5. Build all packages and CLI
+npm run build
+
+# 6. Verify system diagnostics
+node apps/cli/dist/index.js doctor
+```
 
 ---
 
-## Architecture & Documentation
+## Command Reference
 
-Comprehensive architectural specifications live in [`docs/`](./docs/):
-* [Architecture Proposal](./docs/architecture.md) & [ARCHITECTURE.md](./ARCHITECTURE.md)
-* [Agent Pipeline Lifecycle](./docs/agent.md)
-* [Persistent Memory](./docs/memory.md)
-* [Hybrid RAG Retrieval](./docs/rag.md)
-* [Business Operating System](./docs/business.md)
-* [Tools & Permissions](./docs/tools.md)
-* [Security Model](./docs/security.md)
-* [Voice Engine](./docs/voice.md)
-* [CLI & Terminal Experience](./docs/cli.md)
-* [Plugins](./docs/plugins.md)
-* [Development Roadmap](./docs/roadmap.md)
+### Daily Command Center & Interactive Chat
+| Command | Description |
+|---|---|
+| `maaya today` | Prioritized daily command-center briefing (mode-aware) |
+| `maaya chat` | Interactive real-time conversational agent with streaming & `/mode` switching |
+| `maaya ask "<query>"` | Single-shot query streaming with distinct insight blocks |
+| `maaya status` | System status snapshot, active mode, and live operational counts |
+| `maaya doctor` | Comprehensive diagnostic preflight and actionable troubleshooting |
+
+### Business Operating System
+| Command | Description |
+|---|---|
+| `maaya clients` | List clients, status badges, and latest recorded requirements |
+| `maaya projects` | Active projects, deadlines, budgets, and blocking task dependencies |
+| `maaya money` | Financial overview: total receivables, payables, net position, unconfirmed amounts |
+| `maaya commitments` | Pending, due-today, and overdue commitment tracker |
+
+### Capture, Review & Study OS
+| Command | Description |
+|---|---|
+| `maaya note "<thought>"` | Sub-millisecond zero-model capture into inbox (with offline queue) |
+| `maaya inbox` | Interactive triage queue to classify notes into tasks, memories, or study cards |
+| `maaya review [days]` | 7-day memory confidence review, contradiction notices, and audit verification |
+| `maaya study explain "<topic>"` | 4-part pedagogical explanation with grounding citations |
+| `maaya study review` | Interactive SuperMemo SM-2 flashcard review session |
+| `maaya study progress` | Subject retention rates and due cards overview |
+| `maaya obsidian sync` | Idempotent vault export to `<vault>/MAAYA/` with drift protection |
+
+### Governance, Memory & Tools
+| Command | Description |
+|---|---|
+| `maaya mode [target]` | View or switch default operating mode (`work`, `personal`, `study`) |
+| `maaya decisions [query]` | Inspect architectural decisions log from `DECISIONS.md` |
+| `maaya tools` | List registered host tools and risk tiers (`AUTO`, `ASK`, `ALWAYS_ASK`) |
+| `maaya audit` | Inspect immutable, secret-redacted tool execution audit trail |
+| `maaya memory list` | Query stored persistent memories by domain |
+| `maaya memory search "<query>"` | Keyword search across domain memories |
+| `maaya db status` | Check PostgreSQL migration versions (001 through 005) |
+
+### Future Phase Surface (Pre-registered)
+| Command | Target Phase | Status |
+|---|---|---|
+| `maaya voice` | Phase 10 | Speech-to-Text & Text-to-Speech companion |
+| `maaya backup` | Phase 12 | Point-in-time state backup and database snapshot |
+| `maaya restore` | Phase 12 | Disaster recovery and state restoration |
+| `maaya export` | Phase 12 | Self-sovereign open JSON/CSV data export |
+| `maaya costs` | Phase 12 | Token usage and provider financial analytics |
+| `maaya setup` | Phase 14 | Guided first-run onboarding wizard |
 
 ---
 
-## License & Contributing
+## Testing & Quality Assurance
 
-* [CONTRIBUTING.md](./CONTRIBUTING.md) — Contributor guidelines and development workflow.
-* [SECURITY.md](./SECURITY.md) — Security policy and vulnerability disclosure.
-* License: MIT.
+MAAYA enforces strict automated testing before any phase completion:
+
+```bash
+# Run full test suite (74+ tests covering Core, Memory, RAG, Reasoning, Business, Tools, Study, CLI)
+npm test
+
+# Static type checking
+npm run typecheck
+
+# Code formatting and linting
+npm run lint
+```
+
+---
+
+## Contributing & License
+
+* **[DECISIONS.md](./DECISIONS.md)** — Architectural decision log (append-only record of non-obvious engineering choices).
+* **[PROGRESS.md](./PROGRESS.md)** — Single source of truth for phase deliverables and verification evidence.
+* **[SECURITY.md](./SECURITY.md)** — Security governance policy.
+* **License**: MIT.
