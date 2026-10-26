@@ -12,13 +12,17 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@maaya/core": "*",
-    "@maaya/models": "*",
-    "@maaya/memory": "*",
-    "@maaya/rag": "*",
     "@maaya/agent": "*",
     "@maaya/business": "*",
+    "@maaya/capture": "*",
+    "@maaya/config": "*",
+    "@maaya/core": "*",
+    "@maaya/memory": "*",
+    "@maaya/models": "*",
+    "@maaya/obsidian": "*",
+    "@maaya/rag": "*",
     "@maaya/security": "*",
+    "@maaya/study": "*",
     "@maaya/tools": "*",
     "commander": "^12.1.0"
   }

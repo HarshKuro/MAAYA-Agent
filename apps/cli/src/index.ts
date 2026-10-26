@@ -24,6 +24,8 @@ import { AgentReasoningStage } from '@maaya/agent';
 import { BusinessContextService } from '@maaya/business';
 import { PermissionEngine, ToolAuditLogger } from '@maaya/security';
 import { createDefaultToolRegistry } from '@maaya/tools';
+import { getDefaultMode, setDefaultMode } from '@maaya/config';
+import { InboxRepository, InboxTriageEngine, InboxFiler, TriageDestination } from '@maaya/capture';
 
 // Load .env
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -44,6 +46,9 @@ const reasoningEngine = new AgentReasoningStage({
 });
 
 const auditLogger = new ToolAuditLogger(getPool());
+const inboxRepo = new InboxRepository(getPool());
+const triageEngine = new InboxTriageEngine();
+const inboxFiler = new InboxFiler(getPool(), inboxRepo);
 const permissionEngine = new PermissionEngine({
   confirmationHandler: async (req) => {
     const rl = readline.createInterface({ input, output });
@@ -929,6 +934,142 @@ program
       console.log('─'.repeat(90) + '\n');
     } catch (err: any) {
       console.error(`\n❌ Failed to query audit logs: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('mode [target]')
+  .description('Show or set default operating mode (work | personal | study)')
+  .action(async (target) => {
+    try {
+      if (target) {
+        const normalized = target.toLowerCase().trim() as Mode;
+        if (!['work', 'personal', 'study'].includes(normalized)) {
+          console.error(`\n❌ Invalid mode "${target}". Choose from: work, personal, study\n`);
+          return;
+        }
+        setDefaultMode(normalized);
+        console.log(`\n🔄 Default mode switched to: [${normalized.toUpperCase()}]`);
+      } else {
+        const current = getDefaultMode();
+        console.log(`\n🎯 Current default mode: [${current.toUpperCase()}]`);
+      }
+      const active = getDefaultMode();
+      const core = new MaayaCore();
+      const config = core.modeRegistry.get(active);
+      console.log('─'.repeat(60));
+      console.log(`• Description: ${config.description}`);
+      console.log(`• Tone:        ${config.tone}`);
+      console.log(`• Opposition:  ${config.opposition ? 'ENABLED' : 'DISABLED'}`);
+      console.log(`• Insight:     ${config.insight ? 'ENABLED' : 'DISABLED'}`);
+      console.log(`• Tutor Check: ${config.tutorCheck ? 'ENABLED' : 'DISABLED'}`);
+      console.log('─'.repeat(60) + '\n');
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('note <rawText>')
+  .description('Quick capture note from any mode into inbox (zero model calls)')
+  .option('-m, --mode <mode>', 'Override capture mode', getDefaultMode())
+  .action(async (rawText, options) => {
+    try {
+      // Hot path: zero model call guarantee
+      const captureResult = await inboxRepo.capture({
+        rawText,
+        activeMode: options.mode || getDefaultMode(),
+        source: 'cli',
+      });
+
+      if (captureResult.isOfflineQueue) {
+        console.log(`\n💾 [OFFLINE QUEUE] Saved to local queue: ${captureResult.queuePath}`);
+        console.log(`   ID:     ${captureResult.item.id}`);
+        console.log(`   Note:   "${rawText}"`);
+        console.log(`   Mode:   ${captureResult.item.activeMode}\n`);
+      } else {
+        console.log(`\n📥 [INBOX] Note captured (Status: unsorted)`);
+        console.log(`   ID:     ${captureResult.item.id}`);
+        console.log(`   Note:   "${rawText}"`);
+        console.log(`   Mode:   ${captureResult.item.activeMode}\n`);
+      }
+    } catch (err: any) {
+      console.error(`\n❌ Failed to capture note: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+program
+  .command('inbox')
+  .description('Interactive triage queue of unprocessed notes')
+  .option('--auto', 'Automatically file items based on classifier suggestions')
+  .action(async (options) => {
+    try {
+      // Flush offline queue if items exist
+      const flushResult = await inboxRepo.flushOfflineQueue();
+      if (flushResult.flushed > 0) {
+        console.log(`\n🔄 Flushed ${flushResult.flushed} offline queued notes into database.`);
+      }
+
+      const items = await inboxRepo.list({ status: 'unsorted' });
+      if (items.length === 0) {
+        console.log('\n🎉 Inbox is empty! All notes processed.\n');
+        return;
+      }
+
+      console.log(`\n📥 Inbox Triage Queue (${items.length} unsorted items):`);
+      console.log('─'.repeat(70));
+
+      const rl = readline.createInterface({ input, output });
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const suggestion = triageEngine.classify(item.rawText, item.activeMode);
+
+        console.log(`\n[Item ${i + 1}/${items.length}] ID: ${item.id} (Mode: ${item.activeMode})`);
+        console.log(`"${item.rawText}"`);
+        console.log(`👉 Suggested: [${suggestion.destination.toUpperCase()}] (${(suggestion.confidence * 100).toFixed(0)}% confidence - ${suggestion.reason})`);
+
+        let destination: TriageDestination = suggestion.destination;
+
+        if (!options.auto) {
+          const answer = await rl.question(
+            'Action: [1] Accept [2] Task [3] Commitment [4] Memory [5] Study Fact [6] Discard [s] Skip > '
+          );
+          const choice = answer.trim().toLowerCase();
+          if (choice === 's') {
+            console.log('⏩ Skipped.');
+            continue;
+          } else if (choice === '2') {
+            destination = 'task';
+          } else if (choice === '3') {
+            destination = 'commitment';
+          } else if (choice === '4') {
+            destination = 'memory';
+          } else if (choice === '5') {
+            destination = 'study_fact';
+          } else if (choice === '6') {
+            destination = 'discard';
+          } else {
+            destination = suggestion.destination;
+          }
+        }
+
+        const res = await inboxFiler.fileItem(item.id, destination);
+        if (res.status === 'discarded') {
+          console.log(`🗃️  Archived item (never hard-deleted).`);
+        } else {
+          console.log(`✅ Filed to ${res.destinationType.toUpperCase()} (ID: ${res.destinationId})`);
+        }
+      }
+
+      rl.close();
+      console.log('\n─'.repeat(70) + '\n');
+    } catch (err: any) {
+      console.error(`\n❌ Inbox error: ${err.message}\n`);
     } finally {
       await closePool();
     }
