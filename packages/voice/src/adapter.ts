@@ -17,6 +17,7 @@ import type {
 import { SentenceStreamingChunker } from './chunker.js';
 import { AudioPlaybackController } from './playback.js';
 import { VoiceActivityDetector } from './vad.js';
+import { InterruptionCoordinator } from './interruption.js';
 
 export interface VoiceSessionAdapterOptions {
   core: MaayaCore;
@@ -35,6 +36,7 @@ export class VoiceSessionAdapter extends EventEmitter {
   private provider: VoiceProvider;
   private playback: AudioPlaybackController;
   private vad: VoiceActivityDetector;
+  private interruptionCoordinator = new InterruptionCoordinator();
   private session: Session;
   private status: VoiceSessionStatus = 'idle';
   private inboxRepo?: VoiceSessionAdapterOptions['inboxRepository'];
@@ -63,8 +65,9 @@ export class VoiceSessionAdapter extends EventEmitter {
       this.session = this.core.createSession(options.initialMode || 'work');
     }
 
-    // Forward playback interruption
+    // Forward playback interruption and record in coordinator
     this.playback.on('interrupted', (payload) => {
+      this.interruptionCoordinator.recordInterruption(payload?.cutOffSentence, payload?.reason);
       this.emitVoiceEvent('interrupted', payload);
     });
   }
@@ -91,6 +94,10 @@ export class VoiceSessionAdapter extends EventEmitter {
 
   public getVad(): VoiceActivityDetector {
     return this.vad;
+  }
+
+  public getInterruptionCoordinator(): InterruptionCoordinator {
+    return this.interruptionCoordinator;
   }
 
   public setVoiceProvider(provider: VoiceProvider): void {
@@ -124,11 +131,15 @@ export class VoiceSessionAdapter extends EventEmitter {
 
     // If MAAYA is currently speaking and user spoke, trigger interruption
     if (this.playback.getIsPlaying()) {
-      this.playback.interrupt('user_spoken_correction');
+      const cut = this.playback.interrupt('user_spoken_correction');
+      this.interruptionCoordinator.recordInterruption(cut.cutOffSentence, 'user_spoken_correction');
     }
 
+    const enriched = this.interruptionCoordinator.enrichUtterance(trimmed);
+    const effectiveInput = enriched.effectiveInput;
+
     this.setStatus('thinking');
-    this.emitVoiceEvent('thinking_start', { utterance: trimmed });
+    this.emitVoiceEvent('thinking_start', { utterance: effectiveInput, rawUtterance: trimmed });
 
     try {
       const metrics = this.metricsProvider ? await this.metricsProvider() : undefined;
@@ -136,7 +147,7 @@ export class VoiceSessionAdapter extends EventEmitter {
 
       // Stream response from Core pipeline
       const tokenStream = this.core.handleMessageStream(
-        trimmed,
+        effectiveInput,
         this.session.id,
         this.session.mode,
         metrics
