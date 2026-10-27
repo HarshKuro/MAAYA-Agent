@@ -5,7 +5,9 @@ import { LMStudioAdapter } from './adapters/lmstudio.js';
 import { OpenRouterAdapter } from './adapters/openrouter.js';
 import { GroqAdapter } from './adapters/groq.js';
 import { OpenAICompatibleAdapter } from './adapters/openai-compatible.js';
+import { SarvamAdapter } from './adapters/sarvam.js';
 import { MockModelProvider } from './adapters/mock.js';
+
 
 export class ModelProviderRegistry {
   private providers = new Map<string, ModelProvider>();
@@ -84,7 +86,20 @@ export class ModelProviderRegistry {
       );
     }
 
-    // 6. Mock
+    // 6. Sarvam AI
+    const sarvamKey = config.sarvamApiKey || process.env.SARVAM_API_KEY;
+    if (sarvamKey) {
+      this.register(
+        new SarvamAdapter({
+          apiKey: sarvamKey,
+          usageRecorder: this.usageRecorder,
+          costCalculator: this.costCalculator,
+          networkMode: this.networkMode,
+        })
+      );
+    }
+
+    // 7. Mock
     this.register(
       new MockModelProvider({
         usageRecorder: this.usageRecorder,

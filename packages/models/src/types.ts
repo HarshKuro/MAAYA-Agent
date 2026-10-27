@@ -49,5 +49,7 @@ export interface ProviderConfig {
   lmStudioBaseUrl?: string;
   openaiCompatibleBaseUrl?: string;
   openaiCompatibleApiKey?: string;
+  sarvamApiKey?: string;
   pricingTable?: Record<string, { promptPerMillion: number; completionPerMillion: number }>;
 }
+
