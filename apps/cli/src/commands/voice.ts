@@ -13,6 +13,11 @@ import {
   VoiceEvent,
 } from '@maaya/voice';
 import { colors, glyphs, drawBox, formatModeBadge, divider } from '../ui/theme.js';
+import {
+  renderVoiceStatusBar,
+  renderVoiceWaveform,
+  renderVoiceKeyboardControls,
+} from '../ui/voice-view.js';
 import { InboxRepository } from '@maaya/capture';
 import { BusinessContextService } from '@maaya/business';
 
@@ -150,10 +155,16 @@ async function runInteractiveVoiceLoop(adapter: VoiceSessionAdapter): Promise<vo
     output: process.stdout,
   });
 
+  console.log(colors.dim(`\n${renderVoiceKeyboardControls()}`));
+
   try {
     while (true) {
-      const modePrompt = formatModeBadge(adapter.getMode());
-      const answer = await rl.question(`\n${modePrompt} ${colors.bold('🎤 Voice/Text > ')}`);
+      const statusBar = renderVoiceStatusBar({
+        mode: adapter.getMode(),
+        status: 'idle',
+        providerName: 'VoiceEngine',
+      });
+      const answer = await rl.question(`\n${statusBar}\n${colors.bold('🎤 Voice/Text > ')}`);
       const trimmed = answer.trim();
 
       if (!trimmed) continue;
@@ -164,11 +175,18 @@ async function runInteractiveVoiceLoop(adapter: VoiceSessionAdapter): Promise<vo
 
       if (trimmed.toLowerCase() === 's' || trimmed.toLowerCase() === 'stop') {
         adapter.stopSpeaking();
-        console.log(colors.yellow('\n[Audio Playback Stopped]'));
+        console.log(colors.yellow(`\n${glyphs.cross} [Audio Playback Stopped / Interrupted]`));
+        continue;
+      }
+
+      if (trimmed.toLowerCase() === '/brief' || trimmed.toLowerCase() === '/briefing') {
+        console.log(colors.cyan(`\n${glyphs.sparkle} [Generating Voice Briefing]...`));
+        await adapter.executeSpokenBriefing();
         continue;
       }
 
       // Process utterance through voice adapter
+      console.log(colors.dim(`\n[Transcribing/Thinking] ${renderVoiceWaveform(0.8, 14)}`));
       const response = await adapter.handleUtterance(trimmed);
       console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${response}`);
     }
