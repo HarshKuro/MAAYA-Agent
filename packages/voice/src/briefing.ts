@@ -9,6 +9,11 @@ import type { Mode } from '@maaya/core';
 
 export interface VoiceBriefingData {
   mode: Mode;
+  dateStr?: string;
+  criticalAlerts?: string[];
+  topCommitments?: string[];
+  activeProjects?: string[];
+  pendingReceivablesRupees?: number;
   overdueReceivables?: Array<{ clientName: string; amount: number; daysOverdue?: number }>;
   blockingTasks?: Array<{ title: string; projectName?: string }>;
   dueCommitments?: Array<{ title: string; clientName?: string; isOverdue?: boolean }>;
@@ -40,58 +45,54 @@ export class VoiceBriefingSynthesizer {
       const cards = data.dueFlashcards ?? 0;
       const retention = data.retentionRate ? Math.round(data.retentionRate * 100) : 100;
       if (cards === 0) {
-        return `You have zero flashcards due for review. Overall retention is at ${retention} percent. You're ready to learn new concepts.`;
+        return `Good morning. You have zero flashcards due for review. Overall retention is at ${retention} percent. You're ready to learn new concepts.`;
       }
-      return `For your study session, you have ${cards} flashcards due for spaced repetition review. Your average retention rate is ${retention} percent.`;
+      return `Good morning. For your study session, you have ${cards} flashcards due for spaced repetition review. Your average retention rate is ${retention} percent.`;
     }
 
     if (mode === 'personal') {
       const thoughts = data.unsortedThoughts ?? 0;
       if (thoughts > 0) {
-        return `Personal mode active. You have ${thoughts} captured thoughts waiting in your inbox whenever you'd like to triage them.`;
+        return `Good morning. Personal mode active. You have ${thoughts} captured thoughts waiting in your inbox whenever you'd like to triage them.`;
       }
-      return 'Personal mode active. No urgent tasks or commitments scheduled.';
+      return 'Good morning. Personal mode active. No urgent tasks or commitments scheduled.';
     }
 
     // Work mode briefing
-    const receivables = data.overdueReceivables || [];
-    const blockers = data.blockingTasks || [];
-    const commitments = data.dueCommitments || [];
+    const greeting = `Good morning. Here is your daily briefing for ${data.dateStr || 'today'}:`;
+    const sentences: string[] = [greeting];
 
-    const totalPriorityCount = receivables.length + blockers.length + commitments.length;
-
-    if (totalPriorityCount === 0) {
-      return "All commitments and receivables are up to date. You have clear runway for focused development today.";
+    if (data.criticalAlerts && data.criticalAlerts.length > 0) {
+      sentences.push(`Urgent: ${data.criticalAlerts.join('. ')}.`);
     }
 
-    const sentences: string[] = [];
-    sentences.push(`You have ${totalPriorityCount} key items I'd prioritize today.`);
+    if (data.topCommitments && data.topCommitments.length > 0) {
+      sentences.push(`Top priority commitment: "${data.topCommitments[0]}".`);
+    } else if (data.dueCommitments && data.dueCommitments.length > 0) {
+      const first = data.dueCommitments[0];
+      const overdueTag = first.isOverdue ? 'which is overdue' : 'due today';
+      sentences.push(`Follow up on "${first.title}", ${overdueTag}.`);
+    }
 
-    if (receivables.length > 0) {
-      const first = receivables[0];
+    if (data.pendingReceivablesRupees && data.pendingReceivablesRupees > 0) {
+      sentences.push(`You have ${data.pendingReceivablesRupees.toLocaleString()} rupees in pending receivables.`);
+    } else if (data.overdueReceivables && data.overdueReceivables.length > 0) {
+      const first = data.overdueReceivables[0];
       sentences.push(
         `First, call ${first.clientName} because ${first.amount.toLocaleString()} rupees is overdue.`
       );
     }
 
-    if (blockers.length > 0) {
-      const first = blockers[0];
+    if (data.blockingTasks && data.blockingTasks.length > 0) {
+      const first = data.blockingTasks[0];
       sentences.push(
-        `Second, resolve the blocking task "${first.title}" to unblock dependent deliverables.`
+        `Resolve the blocking task "${first.title}" to unblock dependent deliverables.`
       );
     }
 
-    if (commitments.length > 0) {
-      const first = commitments[0];
-      const overdueTag = first.isOverdue ? 'which is overdue' : 'due today';
-      sentences.push(
-        `Also, follow up on "${first.title}", ${overdueTag}.`
-      );
+    if (sentences.length === 1) {
+      sentences.push("All commitments and receivables are up to date. You have clear runway for focused development today.");
     }
-
-    sentences.push(
-      "Resolve these outstanding items before starting new work."
-    );
 
     return sentences.join(' ');
   }

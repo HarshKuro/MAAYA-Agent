@@ -287,7 +287,7 @@ export class VoiceSessionAdapter extends EventEmitter {
     const oldMode = this.session.mode;
     this.core.setMode(this.session.id, targetMode);
     this.session = this.core.getSession(this.session.id) || this.session;
-    this.emitVoiceEvent('mode_switched', { oldMode, mode: targetMode });
+    this.emitVoiceEvent('mode_switched', { oldMode, mode: targetMode, toMode: targetMode });
 
     const verbalResponse = SpokenModeHandler.getConfirmation(targetMode);
     await this.speakDirectly(verbalResponse);
@@ -315,6 +315,7 @@ export class VoiceSessionAdapter extends EventEmitter {
 
     this.emitVoiceEvent('note_captured', {
       note: noteContent,
+      noteText: noteContent,
       mode: this.session.mode,
       isOffline,
       item: capturedItem,

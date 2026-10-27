@@ -23,7 +23,7 @@ export class SpokenModeHandler {
       .trim();
 
     // Direct mode switch phrases
-    const directMatch = clean.match(/(?:switch|change|go|move|set|enter)(?:\s+(?:mode|to\s+mode|to|into))?\s*(work|personal|study)(?:\s+mode)?/i);
+    const directMatch = clean.match(/(?:switch|change|go|move|set|enter)(?:\s+(?:mode\s+to|mode|to\s+mode|to|into))?\s*(work|personal|study)(?:\s+mode)?/i);
     if (directMatch && directMatch[1]) {
       const mode = directMatch[1].toLowerCase();
       if (mode === 'work' || mode === 'personal' || mode === 'study') {

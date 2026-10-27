@@ -88,7 +88,9 @@ export class SpokenCorrectionHandler {
     }
 
     // Pattern 2: Status update ("Wait, mark Acme proposal as complete", "actually mark it done")
-    const statusMatch = lower.match(/mark (?:it|that|the (?:commitment|task|proposal|deliverable)?\s*([a-zA-Z0-9_\- ]+)?)\s*(?:as )?(complete|completed|done|cancelled|finished|missed)/i);
+    const statusMatch = lower.match(
+      /mark\s+(?:(?:the|that|it|a)\s+)?(?:commitment|task|proposal|deliverable)?\s*([a-zA-Z0-9_\- ]+?)\s*(?:as\s+)?(complete|completed|done|cancelled|finished|missed|fulfilled)\b/i
+    );
     if (statusMatch) {
       const rawTarget = statusMatch[1]?.trim();
       const targetIdentifier = rawTarget || this.extractTargetIdentifier(text, context?.inFlightSentence);
@@ -196,8 +198,10 @@ export class SpokenCorrectionHandler {
       };
     }
 
-    const commitments = await this.commitmentRepo.listCommitments();
-    const target = this.matchCommitment(commitments, intent.targetIdentifier);
+    const pendingList = await this.commitmentRepo.listCommitments({ status: 'pending' });
+    const commitments = pendingList.length > 0 ? pendingList : await this.commitmentRepo.listCommitments();
+    const sorted = [...commitments].reverse();
+    const target = this.matchCommitment(sorted, intent.targetIdentifier);
 
     if (target && intent.newStatus) {
       const updated = await this.commitmentRepo.updateCommitmentStatus(target.id, intent.newStatus, {
@@ -235,8 +239,13 @@ export class SpokenCorrectionHandler {
     );
     if (exact) return exact;
 
-    // Fuzzy word match
+    // Fuzzy word match: prioritize commitment matching all query words
     const words = query.split(/\s+/).filter((w) => w.length > 2);
+    const allMatch = commitments.find((c) =>
+      words.every((w) => c.title.toLowerCase().includes(w) || (c.person && c.person.toLowerCase().includes(w)))
+    );
+    if (allMatch) return allMatch;
+
     for (const word of words) {
       const match = commitments.find((c) => c.title.toLowerCase().includes(word));
       if (match) return match;

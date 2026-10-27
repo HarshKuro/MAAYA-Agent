@@ -32,7 +32,7 @@ export class VoiceConfirmationManager {
 
     if (request.toolName === 'terminal.execute' || request.permissionClasses.includes('EXECUTE')) {
       const cmd = request.parameters?.command || request.summary;
-      return `I need your confirmation to execute the terminal command: ${cmd}. Do you approve?`;
+      return `Warning: Tool ${request.toolName} requires explicit spoken confirmation. I need your confirmation to execute the terminal command: ${cmd}. Do you approve?`;
     }
 
     return `I need your confirmation before ${request.summary || request.toolName}. Do you approve?`;
