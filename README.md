@@ -73,6 +73,14 @@ Host tools (`filesystem.*`, `terminal.*`, `git.*`, `memory.*`) are gated by a 3-
 ### 6. Obsidian Knowledge Vault Synchronization
 One-way, idempotent export strictly bounded to `<vault>/MAAYA/`. Tracks SHA-256 content hashes, detects vault drift, and excludes sensitive financial records.
 
+### 7. Voice Operating Companion & Bidirectional Continuity (Phase 10)
+Hands-free, low-latency conversational voice engine sharing the exact same Core runtime, memory, reasoning, tools, and permissions.
+* **Sentence Streaming Chunker**: Sub-second Time-to-First-Audio (TTFA) with natural punctuation boundary chunking and currency normalization (`₹` $\rightarrow$ `"rupees"`).
+* **Interruption-Aware Playback**: Stops speaking immediately when the user speaks, preserving cut-off sentence context for conversational corrections.
+* **Spoken Mode Switching & Quick Capture**: `"switch to study mode"` with verbal confirmation; `"Maaya, note that..."` routes directly into the Phase 8 inbox repository.
+* **Voice Security Hard Floor**: Destructive actions (`EXECUTE`, `DELETE`, etc.) strictly require verbal approval; voice confidence is never authorization.
+* **Cross-Platform Providers**: Native OS speech engines (female-default) with Groq Whisper STT and Cloud TTS drivers.
+
 ---
 
 ## Quickstart
@@ -111,10 +119,14 @@ node apps/cli/dist/index.js doctor
 
 ## Command Reference
 
-### Daily Command Center & Interactive Chat
+### Daily Command Center, Chat & Voice
 | Command | Description |
 |---|---|
 | `maaya today` | Prioritized daily command-center briefing (mode-aware) |
+| `maaya voice` | Interactive hands-free conversational voice command center with live waveform |
+| `maaya voice -s <id>` | Resume active conversation in voice mode with bidirectional session state continuity |
+| `maaya voice --briefing` | Automatically generate and speak prioritized daily focus briefing |
+| `maaya voice -p <prov>` | Select speech engine (`os`, `mock`, `groq-whisper`) |
 | `maaya chat` | Interactive real-time conversational agent with streaming & `/mode` switching |
 | `maaya ask "<query>"` | Single-shot query streaming with distinct insight blocks |
 | `maaya status` | System status snapshot, active mode, and live operational counts |
@@ -153,7 +165,6 @@ node apps/cli/dist/index.js doctor
 ### Future Phase Surface (Pre-registered)
 | Command | Target Phase | Status |
 |---|---|---|
-| `maaya voice` | Phase 10 | Speech-to-Text & Text-to-Speech companion |
 | `maaya backup` | Phase 12 | Point-in-time state backup and database snapshot |
 | `maaya restore` | Phase 12 | Disaster recovery and state restoration |
 | `maaya export` | Phase 12 | Self-sovereign open JSON/CSV data export |
@@ -167,7 +178,7 @@ node apps/cli/dist/index.js doctor
 MAAYA enforces strict automated testing before any phase completion:
 
 ```bash
-# Run full test suite (74+ tests covering Core, Memory, RAG, Reasoning, Business, Tools, Study, CLI)
+# Run full test suite (93+ tests covering Core, Memory, RAG, Reasoning, Business, Tools, Study, CLI, Voice)
 npm test
 
 # Static type checking
