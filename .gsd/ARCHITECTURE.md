@@ -8,14 +8,14 @@ MAAYA is an autonomous, open-source personal AI operating agent running natively
 
 ```
 ┌───────────────────────────────────────────────────────────────┐
-│           User Interfaces (Unified CLI Command Center)        │
-│       (theme.ts, actionable errors, today briefing, chat)     │
+│     User Interfaces (CLI Command Center & Voice Companion)    │
+│  (today briefing, interactive chat, maaya voice, push-to-talk)│
 └──────────────────────────────┬────────────────────────────────┘
                                │
                                ▼
 ┌───────────────────────────────────────────────────────────────┐
-│                      MAAYA Core Runtime                       │
-│     (Short-circuit Router, Pipeline Stages, Mode Context)     │
+│                 MAAYA Core Runtime & Voice Adapter            │
+│ (Short-circuit Router, Pipeline Stages, Sentence Chunker TTFA)│
 └───────────────┬───────────────────────────────┬───────────────┘
                 │                               │
                 ▼                               ▼
@@ -36,19 +36,22 @@ MAAYA is an autonomous, open-source personal AI operating agent running natively
 │(Sub-ms note capture & triage) │ │ (SM-2, Socratic, Drift Sync)│
 └───────────────┬───────────────┘ └─────────────┬───────────────┘
                 │                               │
-                └───────────────┬───────────────┘
-                                │
-                                ▼
-┌───────────────────────────────────────────────────────────────┐
-│          PostgreSQL 16 + pgvector / Ollama / Cloud LLMs       │
-└───────────────────────────────────────────────────────────────┘
+                ▼                               ▼
+┌───────────────────────────────┐ ┌─────────────────────────────┐
+│    Voice Engine Subsystem     │ │    PostgreSQL 16 + pgvector │
+│ (STT/TTS, VAD, Interruption)  │ │   Ollama / Cloud Providers  │
+└───────────────────────────────┘ └─────────────────────────────┘
 ```
 
 ## System Packages
 
 ### `apps/cli`
-- **Purpose**: Native terminal command center (`maaya today`, `maaya chat`, `maaya ask`, `maaya note`, `maaya doctor`, `maaya status`).
+- **Purpose**: Native terminal command center (`maaya today`, `maaya chat`, `maaya ask`, `maaya note`, `maaya voice`, `maaya doctor`, `maaya status`).
 - **Pattern**: Unified zero-dependency terminal UI (`theme.ts`) with ANSI color, rounded boxes, status glyphs, mode badges, actionable error cards, and streaming stdout.
+
+### `packages/voice`
+- **Purpose**: High-performance, single-core voice operating companion sharing Core runtime, memory, reasoning, tools, and business context.
+- **Key Concepts**: Sentence streaming chunker for sub-second TTFA, female voice defaults, cross-platform OS speech engines (Windows SAPI, macOS `say`, Linux `spd-say`/`espeak`), Groq Whisper STT, Cloud TTS, conversational interruption with in-flight context attribution, spoken mode switching, voice quick-capture via Phase 8 inbox, and Phase 7 explicit spoken confirmation hard floors.
 
 ### `packages/core`
 - **Purpose**: Central pipeline execution and session state management.
@@ -79,4 +82,4 @@ MAAYA is an autonomous, open-source personal AI operating agent running natively
 
 ---
 
-*Last updated: 2026-10-26*
+*Last updated: 2026-10-27*

@@ -20,7 +20,7 @@ A phase is complete only if its row says COMPLETE, **every** checkbox below is t
 | 7 | Tools & permissions | COMPLETE | 2026-10-25 | tag: phase-7-complete |
 | 8 | Modes, capture, review, Obsidian, study | COMPLETE | 2026-10-26 | tag: phase-8-complete |
 | 9 | CLI experience | COMPLETE | 2026-10-26 | tag: phase-9-complete |
-| 10 | Voice | IN_PROGRESS | 2026-10-27 | — |
+| 10 | Voice | COMPLETE | 2026-10-27 | tag: phase-10-complete |
 | 11 | Proactive intelligence | NOT_STARTED | — | — |
 | 12 | Backup, export, costs, integrations | NOT_STARTED | — | — |
 | 13 | Testing & evaluation | NOT_STARTED | — | — |
@@ -689,20 +689,66 @@ Prompt: `prompts/phase-10-voice.md`
 
 ### Definition of Done
 
-- [ ] A full "what should I focus on today" → prioritized voice briefing → spoken correction → updated commitment loop works end-to-end.
-- [ ] A destructive voice command still requires explicit confirmation.
-- [ ] Switching from text to voice mid-conversation preserves context.
-- [ ] Spoken mode switching works and is confirmed aloud
-- [ ] Voice note capture reuses the Phase 8 inbox path (test shows one shared code path)
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] A full "what should I focus on today" → prioritized voice briefing → spoken correction → updated commitment loop works end-to-end. (Verified in `tests/phase10-voice.test.mjs:test 6`, `VoiceBriefingSynthesizer`, and `SpokenCorrectionHandler`)
+- [x] A destructive voice command still requires explicit confirmation. (Verified in `tests/phase10-voice.test.mjs:test 3` and `VoiceConfirmationManager`)
+- [x] Switching from text to voice mid-conversation preserves context. (Verified in `tests/phase10-voice.test.mjs:test 4` and `SessionContinuityManager`)
+- [x] Spoken mode switching works and is confirmed aloud (Verified in `tests/phase10-voice.test.mjs:test 1`, `SpokenModeHandler`, and `VoiceSessionAdapter`)
+- [x] Voice note capture reuses the Phase 8 inbox path (test shows one shared code path) (Verified in `tests/phase10-voice.test.mjs:test 2` and `InboxRepository.capture` with `source: 'voice'`)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 93/93 automated tests passing across all 10 phases + smoke tests)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: 24 conventional commits pushed on `phase/10-voice`, zero secrets committed)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-017`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `packages/voice`:
+  - `types.ts`: Audio format, STT/TTS contracts, `VoiceEvent`, `VoiceSessionStatus`, and `VoiceConfirmationPrompt`.
+  - `registry.ts`: `VoiceRegistry` and `VoiceProviderRegistry` with config defaults and female-voice defaults.
+  - `chunker.ts`: `SentenceStreamingChunker` for sub-second TTFA, splitting tokens at punctuation boundaries, stripping markdown, and normalizing currencies (`₹` $\rightarrow$ `"rupees"`).
+  - `mock.ts`: `MockVoiceProvider` for deterministic offline testing.
+  - `native-os.ts`: `NativeOsVoiceProvider` utilizing cross-platform OS speech engines (PowerShell System.Speech.Synthesis on Windows, `say` on macOS, `spd-say`/`espeak` on Linux) with female voice selection.
+  - `groq-whisper.ts`: `GroqWhisperSttProvider` with sub-300ms cloud speech-to-text.
+  - `cloud-tts.ts`: `CloudTtsProvider` for streaming cloud audio synthesis.
+  - `vad.ts`: `VoiceActivityDetector` and `AudioInputHandler` for energy-based speech detection.
+  - `playback.ts`: `AudioPlaybackController` handling queueing, active playback state, and instantaneous interruption.
+  - `interruption.ts`: `InterruptionCoordinator` capturing cut-off sentences and enriching corrections (`[Correction to in-flight statement: ...]`).
+  - `mode-switcher.ts`: `SpokenModeHandler` matching spoken mode commands and generating verbal confirmations.
+  - `note-capture.ts`: `SpokenNoteExtractor` extracting quick notes and writing directly to Phase 8 `InboxRepository`.
+  - `confirmation.ts`: `VoiceConfirmationManager` enforcing Phase 7 security confirmation gates.
+  - `briefing.ts`: `VoiceBriefingSynthesizer` generating prioritized spoken daily briefings.
+  - `corrections.ts`: `SpokenCorrectionHandler` parsing conversational corrections and updating `CommitmentRepository` and memory.
+  - `continuity.ts`: `SessionContinuityManager` providing bidirectional text-to-voice and voice-to-text session handoff.
+  - `adapter.ts`: `VoiceSessionAdapter` orchestrating STT/TTS with `MaayaCore`.
+  - `index.ts`: Package entry point.
+- `apps/cli`:
+  - `apps/cli/src/commands/voice.ts`: Full interactive `maaya voice` command center with options (`--session`, `--mode`, `--provider`, `--briefing`).
+  - `apps/cli/src/ui/voice-view.ts`: Terminal status bar, animated audio waveform visualizer, and keyboard controls.
+- `tests/phase10-voice.test.mjs`: Comprehensive automated test suite with 8 deep integration tests verifying all DoD criteria.
+- `docs/voice.md`: In-depth 200+ line specification and architecture guide.
+- `DECISIONS.md`: Recorded architectural decision `D-017`.
+
+**What changed:**
+- `apps/cli/src/index.ts`: Replaced future-phase stub with live `maaya voice` command center.
+- `README.md`: Updated architecture overview, command reference, and test counts.
+
+**What remains:**
+- Phase 11: Proactive Intelligence (`prompts/phase-11-proactive-intelligence.md`).
+
+**How to run:**
+- Start voice command center: `node apps/cli/dist/index.js voice`
+- Immediate audio briefing: `node apps/cli/dist/index.js voice --briefing`
+- Resume text session in voice: `node apps/cli/dist/index.js voice --session <session-id>`
+- Run with mock provider: `node apps/cli/dist/index.js voice --provider mock`
+
+**How to test:**
+- Run test suite: `npm test`
+- Typecheck: `npm run typecheck`
+- Lint: `npm run lint`
+
+**Next Phase (Phase 11):**
+- Implement proactive background monitoring and intelligent alerting for overdue commitments and blocking deliverables with explainable audit logs.
 
 ---
 

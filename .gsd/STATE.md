@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-26T18:20:00Z
+updated: 2026-10-27T12:50:00Z
 ---
 
 # Project State
@@ -7,44 +7,45 @@ updated: 2026-10-26T18:20:00Z
 ## Current Position
 
 **Milestone:** MVP
-**Phase:** 9 - CLI Product Experience
+**Phase:** 10 - Voice
 **Status:** complete
 **Plan:** Complete
 
 ## Last Action
 
-- Phase 9 completed, empirically verified with 84 passing tests across smoke and Phases 1 through 9, and tagged `phase-9-complete`.
-- Created unified terminal UI engine and command center in `apps/cli`:
-  - `apps/cli/src/ui/theme.ts`: ANSI color rendering with automated `NO_COLOR` and `process.stdout.isTTY` detection, rounded box primitives (`drawBox`), signature command headers (`drawHeader`), semantic status glyphs (`online`, `overdue`, `blocking`, `due-today`, `success`), subtle mode badges, table formatters, and highlighted MAAYA Insight callout formatters (`formatInsightBlock`).
-  - `apps/cli/src/ui/errors.ts`: Actionable error diagnostics engine (`diagnoseError`, `formatActionableError`) providing formatted diagnostic cards with exact copy-pasteable resolution commands for database downtime, missing provider API keys, offline local Ollama/LM Studio servers, and security violations. Formats rich confirmation cards (`formatConfirmationCard`) for Phase 7 tool approval gates.
-  - `apps/cli/src/commands/today.ts`: Mode-aware prioritized daily briefing synthesizer. In `work` mode, prioritizes overdue receivables, blocking tasks, due-today commitments, and inbox thoughts, synthesizing a proactive strategic recommendation. In `study` mode, prioritizes SM-2 due flashcards and retention statistics. In `personal` mode, enforces strict domain isolation, displaying personal reflections and headspace.
-  - `apps/cli/src/commands/status.ts`: Comprehensive system status reporter gathering database connection, pgvector status, active model provider, network mode, and live operational metrics.
-  - `apps/cli/src/commands/decisions.ts`: Architectural decision log query engine parsing `DECISIONS.md` and enabling keyword search across recorded decisions.
-  - `apps/cli/src/commands/stubs.ts`: Pre-registered command stubs for Build Kit v2 surface (`maaya voice`, `maaya backup`, `maaya restore`, `maaya export`, `maaya costs`, `maaya setup`) with descriptive placeholder cards detailing upcoming capabilities.
-  - Upgraded interactive `chat` command with signature header, subtle mode badge in prompt (`[work] > `), `/mode` switching, streaming tokens, and distinct MAAYA Insight blocks.
-- Host executable availability:
-  - Linked globally via `npm link ./apps/cli` so `maaya <command>` runs directly in any terminal.
-  - Added Windows execution shims `maaya.cmd` and `maaya.ps1` in the project root for seamless local invocation.
-  - Added `"maaya": "node apps/cli/dist/index.js"` script in root `package.json`.
-- Phase 8 was fully completed, tested, and tagged `phase-8-complete`:
-  - Operational mode specialization (`work`, `personal`, `study`) with context prompt directives.
-  - Zero-model quick capture inbox with offline queue resilience (`maaya note`, `maaya inbox`).
-  - Memory review digest service (`maaya review`).
-  - SuperMemo SM-2 spaced repetition, pedagogical tutor, and quiz engine (`maaya study`).
-  - One-way idempotent Obsidian vault export with drift detection and financial data exclusion (`maaya obsidian`).
-- Phase 7 was fully completed, tested, and tagged `phase-7-complete`:
-  - Three-tier permission engine with non-negotiable hard floors (`AUTO`, `ASK`, `ALWAYS_ASK`, `DENIED`).
-  - Durable redacted tool audit logger to PostgreSQL `tool_audit_log`.
-  - Host filesystem, terminal, git, and memory tools.
-- Decision `D-016` recorded in `DECISIONS.md`.
-- Completely rewritten `README.md` documenting architecture, full command surface, domain isolation, and setup.
+- Phase 10 completed, empirically verified with 93 passing tests across smoke and Phases 1 through 10 (0 failures, 0 regressions), and ready for tagging `phase-10-complete`.
+- Created `@maaya/voice` package implementing high-performance, single-core voice operating companion:
+  - `packages/voice/src/types.ts`: Audio format, STT/TTS contracts, `VoiceEvent`, `VoiceSessionStatus`, and `VoiceConfirmationPrompt`.
+  - `packages/voice/src/registry.ts`: `VoiceRegistry` and `VoiceProviderRegistry` with config defaults and female-voice defaults.
+  - `packages/voice/src/chunker.ts`: `SentenceStreamingChunker` for sub-second TTFA, splitting tokens at punctuation boundaries, stripping markdown, and normalizing currencies (`₹` → `"rupees"`).
+  - `packages/voice/src/mock.ts`: `MockVoiceProvider` for deterministic offline testing and CI.
+  - `packages/voice/src/native-os.ts`: `NativeOsVoiceProvider` utilizing cross-platform OS speech engines (PowerShell System.Speech.Synthesis on Windows, `say` on macOS, `spd-say`/`espeak` on Linux) with female voice selection.
+  - `packages/voice/src/groq-whisper.ts`: `GroqWhisperSttProvider` with sub-300ms cloud speech-to-text.
+  - `packages/voice/src/cloud-tts.ts`: `CloudTtsProvider` for streaming cloud audio synthesis.
+  - `packages/voice/src/vad.ts`: `VoiceActivityDetector` and `AudioInputHandler` for energy-based speech detection.
+  - `packages/voice/src/playback.ts`: `AudioPlaybackController` handling queueing, active playback state, and instantaneous interruption.
+  - `packages/voice/src/interruption.ts`: `InterruptionCoordinator` capturing cut-off sentences and enriching corrections (`[Correction to in-flight statement: ...]`).
+  - `packages/voice/src/mode-switcher.ts`: `SpokenModeHandler` matching spoken mode commands and generating verbal confirmations.
+  - `packages/voice/src/note-capture.ts`: `SpokenNoteExtractor` extracting quick notes and writing directly to Phase 8 `InboxRepository`.
+  - `packages/voice/src/confirmation.ts`: `VoiceConfirmationManager` enforcing Phase 7 security confirmation gates.
+  - `packages/voice/src/briefing.ts`: `VoiceBriefingSynthesizer` generating prioritized spoken daily briefings.
+  - `packages/voice/src/corrections.ts`: `SpokenCorrectionHandler` parsing conversational corrections and updating `CommitmentRepository` and memory.
+  - `packages/voice/src/continuity.ts`: `SessionContinuityManager` providing bidirectional text-to-voice and voice-to-text session handoff.
+  - `packages/voice/src/adapter.ts`: `VoiceSessionAdapter` orchestrating STT/TTS with `MaayaCore`.
+- Created interactive `maaya voice` command center in `apps/cli`:
+  - `apps/cli/src/commands/voice.ts`: Full command center options (`--session`, `--mode`, `--provider`, `--briefing`).
+  - `apps/cli/src/ui/voice-view.ts`: Status bar, live terminal waveform visualizer, and keyboard shortcuts.
+- Added comprehensive automated test suite `tests/phase10-voice.test.mjs` verifying all DoD requirements.
+- Created specification document `docs/voice.md`.
+- Recorded architectural decision `D-017` in `DECISIONS.md`.
+- Updated `README.md` with voice command center documentation and usage instructions.
 
 ## Next Steps
 
-1. Start Phase 10: Voice Operating Companion (`prompts/phase-10-voice.md`).
-2. Run `node scripts/phase-status.mjs --require 9`.
-3. Run `node scripts/phase-status.mjs --start 10`.
-4. Switch to branch `phase/10-voice`.
+1. Start Phase 11: Proactive Intelligence (`prompts/phase-11-proactive-intelligence.md`).
+2. Run `node scripts/phase-status.mjs --require 10`.
+3. Run `node scripts/phase-status.mjs --start 11`.
+4. Switch to branch `phase/11-proactive-intelligence`.
 
 ## Active Decisions
 
@@ -61,6 +62,7 @@ updated: 2026-10-26T18:20:00Z
 | D-014 | Host Tools Architecture, Three-Tier Permission Engine with Hard Floors, Interactive Confirmation Hook, and Durable Redacted Audit Logging | 2026-10-25 | Phase 7+ |
 | D-015 | Operational Mode Specialization, Zero-Model Quick Capture with Offline Resilience, SuperMemo SM-2 Spaced Repetition, and Idempotent Obsidian Vault Sync with Drift Protection | 2026-10-26 | Phase 8+ |
 | D-016 | Unified Terminal UI Rendering Engine, Mode-Aware "today" Briefing Synthesizer, Distinct MAAYA Insight Blocks, and Pre-Registered Future Phase Stubs | 2026-10-26 | Phase 9+ |
+| D-017 | Single-Core Voice Engine Architecture, Sentence Streaming Chunker for Sub-Second TTFA, Cross-Platform Female Voice Synthesis, Conversational Interruption Attribution, and Hard Voice Security Floors | 2026-10-27 | Phase 10+ |
 
 ## Blockers
 
@@ -68,9 +70,9 @@ None.
 
 ## Concerns
 
-None. PostgreSQL 16 + pgvector is healthy on port 5434. 84/84 tests pass cleanly.
+None. PostgreSQL 16 + pgvector is healthy on port 5434. 93/93 tests pass cleanly.
 
 ## Session Context
 
-- Phases 0 through 9 are fully complete, tested, and verified.
-- Repository is ready for Phase 10 (Voice Operating Companion).
+- Phases 0 through 10 are fully complete, tested, and verified.
+- Repository is ready for Phase 11 (Proactive Intelligence).

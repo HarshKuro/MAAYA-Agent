@@ -28,8 +28,8 @@
 | Study Learning OS | `packages/study` | SuperMemo SM-2 spaced repetition, Socratic tutor, quiz engine |
 | Obsidian Export | `packages/obsidian` | Idempotent markdown export with SHA-256 drift protection |
 | Configuration | `packages/config` | Central configuration, mode defaults, vault paths, app directory |
-| CLI Command Center | `apps/cli` | Terminal interface, unified UI theme, prioritized `today` briefing |
-| Voice Engine | `packages/voice` | Low-latency audio STT/TTS (Phase 10) |
+| CLI Command Center | `apps/cli` | Terminal interface, unified UI theme, prioritized `today` briefing, `maaya voice` |
+| Voice Engine | `packages/voice` | Low-latency audio STT/TTS, sub-second TTFA sentence chunker, interruption, female default |
 
 ## Infrastructure
 
@@ -40,6 +40,8 @@
 | Trigram Extension | pg_trgm (1.6+) | Sparse lexical search |
 | Local LLM | Ollama / LM Studio (optional) | Offline local model inference |
 | Cloud LLM | Groq / OpenRouter | Fast cloud model inference |
+| Speech Engine (STT) | Groq Whisper / Native OS | Sub-300ms speech-to-text |
+| Speech Engine (TTS) | Native OS (SAPI/say/espeak) / Cloud | Streaming speech synthesis with female default |
 
 ## Configuration
 
@@ -47,11 +49,12 @@
 |----------|---------|----------|
 | `POSTGRES_PORT` | Port for containerized PG (default 5434) | `.env` |
 | `DATABASE_URL` | PostgreSQL connection string | `.env` |
-| `GROQ_API_KEY` | Cloud Groq LLM API key | `.env` |
+| `GROQ_API_KEY` | Cloud Groq LLM API key & Whisper STT | `.env` |
 | `OPENROUTER_API_KEY` | Cloud LLM gateway key | `.env` |
 | `OLLAMA_BASE_URL` | Local Ollama endpoint | `.env` |
 | `OBSIDIAN_VAULT_PATH` | Path to Obsidian vault for one-way export | `.env` |
+| `MAAYA_VOICE_PROVIDER` | Speech provider selection (`native-os`, `cloud`, `mock`) | `.env` |
 
 ---
 
-*Last updated: 2026-10-26*
+*Last updated: 2026-10-27*

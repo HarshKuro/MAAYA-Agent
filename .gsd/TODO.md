@@ -15,13 +15,11 @@
 
 ## Items
 
-### Phase 10: Voice Operating Companion (Upcoming)
-- [ ] Implement low-latency STT audio streaming pipeline `high`
-- [ ] Implement TTS audio playback pipeline `high`
-- [ ] Implement push-to-talk conversational voice briefing loop `medium`
-- [ ] Integrate hands-free voice note capture via Phase 8 inbox `medium`
-- [ ] Implement spoken mode switching with audible confirmation `medium`
-- [ ] Enforce spoken explicit confirmation for destructive actions `high`
+### Phase 11: Proactive Intelligence (Upcoming)
+- [ ] Implement background heartbeat daemon and tick runner `high`
+- [ ] Implement deadline and overdue commitment proactive warning engine `high`
+- [ ] Implement morning briefing synthesizer with explainable audit logs `medium`
+- [ ] Implement quiet hours policy and notification delivery gates `medium`
 
 ### Completed Items
 - [x] Complete Phase 0 Docker verification & scaffolding `high` — 2026-10-16
@@ -37,7 +35,15 @@
 - [x] Complete Phase 8 modes, quick capture inbox, SM-2 study OS & Obsidian export `high` — 2026-10-26
 - [x] Complete Phase 9 CLI product experience, prioritized today briefing & theme `high` — 2026-10-26
 - [x] Configure global and local CLI executable shims (`npm link`, `maaya.cmd`, `maaya.ps1`) `high` — 2026-10-26
+- [x] Complete Phase 10 Voice Engine, sub-second TTFA, interruption & spoken note loop `high` — 2026-10-27
+- [x] Implement low-latency STT audio streaming pipeline `high` — 2026-10-27
+- [x] Implement TTS audio playback pipeline with sentence chunker `high` — 2026-10-27
+- [x] Implement push-to-talk conversational voice briefing loop `medium` — 2026-10-27
+- [x] Integrate hands-free voice note capture via Phase 8 inbox `medium` — 2026-10-27
+- [x] Implement spoken mode switching with audible confirmation `medium` — 2026-10-27
+- [x] Enforce spoken explicit confirmation for destructive actions `high` — 2026-10-27
 
 ---
 
-*Last updated: 2026-10-26*
+*Last updated: 2026-10-27*
+

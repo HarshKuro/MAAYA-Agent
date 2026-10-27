@@ -259,4 +259,54 @@ None.
 
 ---
 
-*Last updated: 2026-10-26*
+## Session: 2026-10-27 12:45
+
+### Objective
+Execute, empirically verify, and complete Phase 10: Voice Operating Companion (`prompts/phase-10-voice.md`).
+
+### Accomplished
+- ✅ Created `packages/voice` package implementing high-performance, single-core voice operating companion:
+  - `types.ts`: Audio formats, sample rate contracts, `VoiceEvent`, `VoiceSessionStatus`, and `VoiceConfirmationPrompt`.
+  - `registry.ts`: `VoiceRegistry` and `VoiceProviderRegistry` with config defaults and female-voice defaults.
+  - `chunker.ts`: `SentenceStreamingChunker` for sub-second TTFA, splitting tokens at punctuation boundaries, stripping markdown, and normalizing currencies (`₹` → `"rupees"`).
+  - `mock.ts`: `MockVoiceProvider` for deterministic offline testing and CI.
+  - `native-os.ts`: `NativeOsVoiceProvider` utilizing cross-platform OS speech engines (PowerShell System.Speech.Synthesis on Windows, `say` on macOS, `spd-say`/`espeak` on Linux) with female voice selection.
+  - `groq-whisper.ts`: `GroqWhisperSttProvider` with sub-300ms cloud speech-to-text.
+  - `cloud-tts.ts`: `CloudTtsProvider` for streaming cloud audio synthesis.
+  - `vad.ts`: `VoiceActivityDetector` and `AudioInputHandler` for energy-based speech detection.
+  - `playback.ts`: `AudioPlaybackController` handling queueing, active playback state, and instantaneous interruption.
+  - `interruption.ts`: `InterruptionCoordinator` capturing cut-off sentences and enriching corrections (`[Correction to in-flight statement: ...]`).
+  - `mode-switcher.ts`: `SpokenModeHandler` matching spoken mode commands and generating verbal confirmations.
+  - `note-capture.ts`: `SpokenNoteExtractor` extracting quick notes and writing directly to Phase 8 `InboxRepository`.
+  - `confirmation.ts`: `VoiceConfirmationManager` enforcing Phase 7 security confirmation gates.
+  - `briefing.ts`: `VoiceBriefingSynthesizer` generating prioritized spoken daily briefings.
+  - `corrections.ts`: `SpokenCorrectionHandler` parsing conversational corrections and updating `CommitmentRepository` and memory.
+  - `continuity.ts`: `SessionContinuityManager` providing bidirectional text-to-voice and voice-to-text session handoff.
+  - `adapter.ts`: `VoiceSessionAdapter` orchestrating STT/TTS with `MaayaCore`.
+- ✅ Created interactive `maaya voice` command center in `apps/cli`:
+  - `apps/cli/src/commands/voice.ts`: Full command center options (`--session`, `--mode`, `--provider`, `--briefing`).
+  - `apps/cli/src/ui/voice-view.ts`: Status bar, live terminal waveform visualizer, and keyboard shortcuts.
+- ✅ Added comprehensive automated test suite `tests/phase10-voice.test.mjs` verifying all 10 DoD requirements.
+- ✅ Created specification document `docs/voice.md`.
+- ✅ Recorded architectural decision `D-017` in `DECISIONS.md`.
+- ✅ Updated `README.md` with voice command center documentation and usage instructions.
+- ✅ Delivered 24 conventional commits pushed to branch `phase/10-voice`.
+
+### Verification
+- [x] `npm test`: 93/93 tests pass with 0 failures across smoke and Phases 1 through 10.
+- [x] `npm run typecheck`: 0 errors.
+- [x] `npm run lint`: 0 errors.
+- [x] `node scripts/phase-status.mjs --require 10`: Verified all phases 0..10 complete and verified.
+- [x] Live CLI verification of `maaya voice`, spoken mode switching, inbox capture, security confirmation, and spoken daily briefing.
+
+### Blockers Encountered
+None.
+
+### Handoff Notes
+- Phases 0 through 10 are complete, empirically verified, and tagged.
+- Next phase is Phase 11: Proactive Intelligence (`prompts/phase-11-proactive-intelligence.md`).
+
+---
+
+*Last updated: 2026-10-27*
+

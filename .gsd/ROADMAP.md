@@ -1,12 +1,12 @@
 ---
 milestone: MVP
-version: 1.6.0
-updated: 2026-10-26T18:20:00Z
+version: 1.7.0
+updated: 2026-10-27T12:50:00Z
 ---
 
 # Roadmap
 
-> **Current Phase:** 10 - Voice
+> **Current Phase:** 11 - Proactive Intelligence
 > **Status:** ready_to_plan
 
 ## Must-Haves (from SPEC)
@@ -20,7 +20,7 @@ updated: 2026-10-26T18:20:00Z
 - [x] Host tools (filesystem, terminal) with strict permission gating
 - [x] Triple modes (`work`, `personal`, `study`) and one-way Obsidian export
 - [x] CLI command-center experience, prioritized `today` briefings, and unified visual theme
-- [ ] Native voice companion (STT/TTS)
+- [x] Native voice companion (STT/TTS)
 - [ ] Proactive intelligence and background daemon
 - [ ] Encrypted backup/restore and operations
 - [ ] Verification suite and open-source launch packaging
@@ -165,15 +165,21 @@ updated: 2026-10-26T18:20:00Z
 ---
 
 ### Phase 10: Voice Companion
-**Status:** 🔄 Ready to Start
-**Objective:** Add configurable low-latency STT and TTS audio pipelines, push-to-talk, and wake word support.
+**Status:** ✅ Complete
+**Objective:** Add configurable low-latency STT and TTS audio pipelines, push-to-talk, conversational interruption, and spoken briefing/note loop.
 **Prompt:** `prompts/phase-10-voice.md`
 **Depends on:** Phase 9
+
+**Plans:**
+- [x] Plan 10.1: Voice config, interfaces, mock provider, sentence streaming chunker, and OS speech provider
+- [x] Plan 10.2: Cloud STT/TTS (Groq Whisper, Cloud TTS), audio playback controller, and conversational interruption protocol
+- [x] Plan 10.3: Spoken mode switching, Phase 8 inbox voice capture, Phase 7 voice confirmation gates, and daily briefing synthesizer
+- [x] Plan 10.4: Conversational correction loop, text/voice session handoff, CLI voice command center, and automated test suite
 
 ---
 
 ### Phase 11: Proactive Intelligence
-**Status:** ⬜ Not Started
+**Status:** 🔄 Ready to Start
 **Objective:** Implement background heartbeat, deadline warnings, daily morning briefing, and quiet hours policy.
 **Prompt:** `prompts/phase-11-proactive-intelligence.md`
 **Depends on:** Phase 10
@@ -218,12 +224,13 @@ updated: 2026-10-26T18:20:00Z
 | 7 | ✅ | Host Tools & Permissions | `prompts/phase-07-tools-permissions.md` |
 | 8 | ✅ | Modes, Capture & Obsidian | `prompts/phase-08-modes-capture-obsidian-study.md` |
 | 9 | ✅ | CLI Command Center | `prompts/phase-09-cli-ux.md` |
-| 10 | 🔄 | Voice Engine | `prompts/phase-10-voice.md` |
-| 11 | ⬜ | Proactive Intelligence | `prompts/phase-11-proactive-intelligence.md` |
+| 10 | ✅ | Voice Engine | `prompts/phase-10-voice.md` |
+| 11 | 🔄 | Proactive Intelligence | `prompts/phase-11-proactive-intelligence.md` |
 | 12 | ⬜ | Backup, Export & Operations | `prompts/phase-12-operations-integrations.md` |
 | 13 | ⬜ | Benchmark Evaluation Suite | `prompts/phase-13-testing-evaluation.md` |
 | 14 | ⬜ | Launch Preparation & Doctor | `prompts/phase-14-open-source-launch.md` |
 
 ---
 
-*Last updated: 2026-10-26*
+*Last updated: 2026-10-27*
+
