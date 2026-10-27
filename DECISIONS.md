@@ -150,5 +150,33 @@ Format:
   5. Pre-Registration of Build Kit v2 Command Surface:
      - Pre-registered all future phase commands (`maaya voice`, `maaya backup`, `maaya restore`, `maaya export`, `maaya costs`, `maaya setup`) with descriptive placeholder cards detailing their target phases (Phase 10, 12, 14) and planned capabilities, preventing CLI syntax errors while maintaining roadmap visibility.
 - Why: MAAYA is a native personal command center, not a browser dashboard. The CLI must be immediately scannable, visually cohesive, resilient across terminal emulators, and self-documenting without external manuals.
-- Alternatives considered: Building a full-screen ncurses/blessed dashboard (rejected because MAAYA is designed to integrate fluidly with host workflows, piping, and streaming outputs rather than hijacking the entire terminal window).
+
+## D-017 — Single-Core Voice Engine Architecture, Sentence Streaming Chunker for Sub-Second TTFA, Cross-Platform Female Voice Synthesis, Conversational Interruption Attribution, and Hard Voice Security Floors
+- Date: 2026-10-27   - Phase: 10   - Status: accepted
+- Decision: Implemented the Phase 10 Voice Engine & Interactive Companion subsystem (`@maaya/voice` and `maaya voice` CLI command center):
+  1. Single-Core Architecture & First-Class Interface Continuity:
+     - Voice is built as an equal, first-class interface to Core rather than a detached "voice agent."
+     - `VoiceSessionAdapter` attaches directly to `MaayaCore.handleMessageStream(utterance, sessionId, mode, metrics)` and receives streaming tokens without duplicating reasoning, memory, tools, or business context.
+     - `SessionContinuityManager` guarantees zero loss of state when transitioning text-to-voice (`maaya chat` -> `maaya voice`) and voice-to-text. The session ID, message history, active mode, and active memories are 100% preserved.
+  2. Sub-Second Time-To-First-Audio (TTFA) via Sentence Streaming Chunker:
+     - `SentenceStreamingChunker` splits streaming LLM token streams along natural sentence punctuation boundaries (`.`, `!`, `?`, `\n`) while buffering abbreviations.
+     - Queues complete sentences directly to `AudioPlaybackController`, allowing sentence 1 to begin playing aloud while sentence 2 and 3 are still generating.
+     - Strips markdown formatting (`**`, `*`, `` ` ``, `##`) and normalizes currency symbols (`₹` -> `"rupees"`, `$` -> `"dollars"`) into natural spoken prose.
+  3. Pluggable Providers & Female Voice Default:
+     - Implemented `VoiceRegistry` supporting `NativeOsVoiceProvider` (Windows PowerShell SAPI, macOS `say`, Linux `spd-say`/`espeak`), `GroqWhisperSttProvider` (sub-300ms cloud transcription), `CloudTtsProvider` (OpenAI/ElevenLabs/Cartesia HTTP streaming), and `MockVoiceProvider` (offline deterministic CI testing).
+     - Standardized default voice configuration to clear, natural female vocal synthesis across all operating platforms and providers (`gender: 'female'`).
+  4. Conversational Interruption Protocol with Context Attribution:
+     - When speech is detected while playback is active, `AudioPlaybackController.interrupt()` halts audio output immediately.
+     - `InterruptionCoordinator` captures the cut-off sentence fragment. When the user speaks a correction or continuation, it enriches the prompt with in-flight context (`[Correction to in-flight statement: "..."]`), allowing Core reasoning to seamlessly understand the intent.
+  5. Spoken Mode Switching & Unified Inbox Capture:
+     - Spoken commands like `"switch to study mode"` or `"change mode to work"` transition Core session mode with spoken confirmations.
+     - Quick-capture commands (`"Maaya, note that..."`) route through the **exact same Phase 8 inbox path** (`InboxRepository.capture`) with `source: 'voice'` and zero duplicate code paths.
+  6. Non-Negotiable Voice Security Hard Floor:
+     - Voice confidence is never authorization. Actions with `ASK` or `ALWAYS_ASK` permission policies (`EXECUTE`, `DELETE`, etc.) trigger `VoiceConfirmationManager`, which speaks explicit warnings (`"Warning: Tool X requires explicit spoken confirmation... Do you approve?"`).
+     - Refuses execution unless the user speaks explicit verbal confirmation (`yes`, `confirm`, `approve`).
+  7. Spoken Daily Briefings and Conversational Correction Loop:
+     - `VoiceBriefingSynthesizer` generates natural spoken briefings in response to `"what should I focus on today"`, highlighting overdue receivables (in spoken rupees), blocking tasks, and due commitments.
+     - `SpokenCorrectionHandler` parses conversational corrections (e.g. `"Wait, Acme is actually due tomorrow"` or `"Actually, mark Acme as complete"`), updating the Phase 6 `CommitmentRepository` in PostgreSQL and speaking verbal confirmation.
+- Why: Hands-free voice companionship requires sub-second latency, natural conversational cadence, and bidirectional interruption without ever compromising data security or bypassing permission hard floors.
+- Alternatives considered: Running a separate voice-specific LLM system prompt (rejected because it forks business context, memory, and opposition logic from Core); allowing voice confidence scores above 0.95 to auto-execute destructive tools (strictly rejected under core invariant: voice confidence is never authorization).
 
