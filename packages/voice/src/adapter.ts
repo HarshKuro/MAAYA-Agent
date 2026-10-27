@@ -106,6 +106,10 @@ export class VoiceSessionAdapter extends EventEmitter {
     return this.playback;
   }
 
+  public async waitForPlayback(): Promise<void> {
+    await this.playback.waitForCompletion();
+  }
+
   public getVad(): VoiceActivityDetector {
     return this.vad;
   }

@@ -20,3 +20,6 @@ export * from './corrections.js';
 export * from './continuity.js';
 export * from './adapter.js';
 export * from './sarvam.js';
+export * from './player.js';
+export * from './recorder.js';
+

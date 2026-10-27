@@ -77,11 +77,11 @@ export function renderVoiceStatusBar(options: VoiceStatusBarOptions): string {
 
 export function renderVoiceKeyboardControls(): string {
   return [
-    colors.dim('Hotkeys:'),
-    `  ${colors.bold('Enter')} Spoken/Text input`,
-    `  ${colors.bold('s')}     Interrupt active speech playback`,
-    `  ${colors.bold('/mode')} Switch mode (work|personal|study)`,
-    `  ${colors.bold('/brief')} Trigger daily briefing`,
-    `  ${colors.bold('exit')}  Return to terminal shell`,
+    colors.dim('Voice Controls:'),
+    `  ${colors.bold('r [sec]')}  Record from microphone (e.g. "r" or "r 5")`,
+    `  ${colors.bold('text')}     Type any question or command`,
+    `  ${colors.bold('s')}        Stop audio playback`,
+    `  ${colors.bold('/brief')}   Spoken daily briefing`,
+    `  ${colors.bold('exit')}     Quit voice session`,
   ].join('  |  ');
 }

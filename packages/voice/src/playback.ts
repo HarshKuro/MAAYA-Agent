@@ -101,6 +101,24 @@ export class AudioPlaybackController extends EventEmitter {
     this.playedSentences = [];
   }
 
+  /**
+   * Awaits all currently queued and playing sentences to finish playing.
+   */
+  public async waitForCompletion(): Promise<void> {
+    if (!this.isPlaying && this.queue.length === 0) {
+      return;
+    }
+    return new Promise((resolve) => {
+      const finish = () => {
+        this.off('playback_end', finish);
+        this.off('interrupted', finish);
+        resolve();
+      };
+      this.once('playback_end', finish);
+      this.once('interrupted', finish);
+    });
+  }
+
   private async processQueue(options?: TtsOptions): Promise<void> {
     if (this.isPlaying || this.queue.length === 0 || this.isInterrupted) {
       return;

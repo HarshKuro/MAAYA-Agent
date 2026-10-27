@@ -12,6 +12,7 @@ import type {
   TtsStreamChunk,
 } from './types.js';
 import { SentenceStreamingChunker } from './chunker.js';
+import { NativeAudioPlayer } from './player.js';
 
 export interface CloudTtsConfig {
   apiKey?: string;
@@ -29,6 +30,8 @@ export class CloudTtsProvider implements TextToSpeech {
   private defaultVoice: string;
   private stopped = false;
   private isSpeaking = false;
+  private player = new NativeAudioPlayer();
+
 
   constructor(config: CloudTtsConfig = {}) {
     this.apiKey = config.apiKey || process.env.OPENAI_API_KEY || process.env.OPENROUTER_API_KEY || '';
@@ -135,10 +138,15 @@ export class CloudTtsProvider implements TextToSpeech {
     onPlaybackState?.(true);
 
     try {
-      await this.synthesize(text, options);
-      // In cloud provider without local audio device hooked directly, simulated playback duration
-      const simulatedDuration = Math.min(text.length * 40, 2000);
-      await new Promise(r => setTimeout(r, simulatedDuration));
+      const res = await this.synthesize(text, options);
+      if (this.stopped) return;
+
+      if (this.apiKey && res.audio && res.audio.length > 0) {
+        await this.player.playBuffer(res.audio, res.format || 'mp3');
+      } else {
+        const simulatedDuration = Math.min(text.length * 40, 2000);
+        await new Promise(r => setTimeout(r, simulatedDuration));
+      }
     } finally {
       this.isSpeaking = false;
       onPlaybackState?.(false);
@@ -148,6 +156,7 @@ export class CloudTtsProvider implements TextToSpeech {
   public stop(): void {
     this.stopped = true;
     this.isSpeaking = false;
+    this.player.stop();
   }
 
   private getVoiceForGender(gender?: string): string {

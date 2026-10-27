@@ -17,6 +17,8 @@ import type {
   VoiceProvider,
 } from './types.js';
 import { SentenceStreamingChunker } from './chunker.js';
+import { NativeAudioPlayer } from './player.js';
+
 
 export interface SarvamVoiceConfig {
   apiKey?: string;
@@ -129,6 +131,7 @@ export class SarvamTtsProvider implements TextToSpeech {
   private defaultLanguageCode: string;
   private stopped = false;
   private isSpeaking = false;
+  private player = new NativeAudioPlayer();
 
   constructor(config: SarvamVoiceConfig = {}) {
     this.apiKey = config.apiKey || process.env.SARVAM_API_KEY || '';
@@ -162,8 +165,8 @@ export class SarvamTtsProvider implements TextToSpeech {
           'api-subscription-key': this.apiKey,
         },
         body: JSON.stringify({
-          text: cleanedText,
-          language_code: languageCode,
+          inputs: [cleanedText],
+          target_language_code: languageCode,
           model: this.model,
           speaker,
         }),
@@ -184,7 +187,10 @@ export class SarvamTtsProvider implements TextToSpeech {
         durationMs: Date.now() - startTime,
         voiceName: speaker,
       };
-    } catch {
+    } catch (err: any) {
+      if (process.env.DEBUG_VOICE) {
+        console.warn('[SarvamTts] Synthesis error:', err.message);
+      }
       const dummy = Buffer.from(`SARVAM_TTS_FALLBACK:${cleanedText}`, 'utf-8');
       return {
         audio: dummy,
@@ -231,9 +237,15 @@ export class SarvamTtsProvider implements TextToSpeech {
     onPlaybackState?.(true);
 
     try {
-      await this.synthesize(text, options);
-      const simulatedDuration = Math.min(text.length * 35, 2000);
-      await new Promise(r => setTimeout(r, simulatedDuration));
+      const res = await this.synthesize(text, options);
+      if (this.stopped) return;
+
+      if (this.apiKey && res.audio && res.audio.length > 0) {
+        await this.player.playBuffer(res.audio, 'wav');
+      } else {
+        const simulatedDuration = Math.min(text.length * 35, 2000);
+        await new Promise(r => setTimeout(r, simulatedDuration));
+      }
     } finally {
       this.isSpeaking = false;
       onPlaybackState?.(false);
@@ -243,11 +255,12 @@ export class SarvamTtsProvider implements TextToSpeech {
   public stop(): void {
     this.stopped = true;
     this.isSpeaking = false;
+    this.player.stop();
   }
 
   private getSpeakerForGender(gender?: string): string {
     if (gender === 'male') {
-      return 'aravind';
+      return 'aditya';
     }
     return this.defaultSpeaker; // 'simran_en_customer' (female)
   }

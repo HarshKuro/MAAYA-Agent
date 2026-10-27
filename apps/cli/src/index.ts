@@ -36,6 +36,13 @@ import {
 } from '@maaya/study';
 import { ObsidianSyncManager, ObsidianExporter } from '@maaya/obsidian';
 import {
+  NativeAudioRecorder,
+  SarvamSttProvider,
+  SarvamTtsProvider,
+  NativeOsVoiceProvider,
+  SentenceStreamingChunker,
+} from '@maaya/voice';
+import {
   colors,
   glyphs,
   drawHeader,
@@ -246,11 +253,14 @@ program
   });
 
 program
-  .command('ask <question>')
-  .description('Ask MAAYA a single query')
+  .command('ask [question]')
+  .description('Ask MAAYA a single query (supports text, voice recording, and spoken response)')
   .option('-m, --mode <mode>', 'Session mode: work | personal | study')
-  .option('-p, --provider <provider>', 'Model provider: ollama | groq | openrouter | lmstudio | mock')
-  .action(async (question, options) => {
+  .option('-p, --provider <provider>', 'Model provider: ollama | groq | openrouter | lmstudio | sarvam | mock')
+  .option('-v, --voice', 'Speak response aloud using voice engine')
+  .option('-r, --record [seconds]', 'Record voice question from microphone (default 5s)')
+  .option('--voice-provider <provider>', 'Voice provider: sarvam | os | mock')
+  .action(async (questionArg, options) => {
     try {
       configureProvider(options.provider);
     } catch (err: any) {
@@ -262,11 +272,57 @@ program
     const defMode = getDefaultMode() as Mode;
     const mode: Mode = validModes.includes(options.mode as Mode) ? (options.mode as Mode) : defMode;
 
+    let question = questionArg;
+
+    if (options.record || (!question && process.stdin.isTTY)) {
+      const durationSec = typeof options.record === 'string' ? parseInt(options.record, 10) : 5;
+      console.log(colors.bold(colors.red(`\n🎙️  Recording question from microphone (${durationSec}s)... Speak now!`)));
+      try {
+        const recorder = new NativeAudioRecorder();
+        const audioBuf = await recorder.recordDuration(durationSec);
+        if (!audioBuf || audioBuf.length === 0) {
+          console.error(colors.yellow('No audio captured from microphone.'));
+          process.exit(1);
+        }
+        console.log(colors.cyan(`⏱️  Transcribing speech via Sarvam AI Saaras v4 STT...`));
+        const stt = new SarvamSttProvider();
+        const sttRes = await stt.transcribe(audioBuf);
+        if (!sttRes.text || !sttRes.text.trim()) {
+          console.error(colors.yellow('No speech detected from microphone. Please try again or provide text.'));
+          process.exit(1);
+        }
+        question = sttRes.text;
+        console.log(colors.bold(colors.cyan(`🗣️  Recognized Query: "${question}"\n`)));
+      } catch (recErr: any) {
+        console.error(colors.red(`Microphone recording error: ${recErr.message}`));
+        process.exit(1);
+      }
+    }
+
+    if (!question) {
+      console.error(colors.red('Error: Please provide a question string or use -r to speak into the microphone.'));
+      process.exit(1);
+    }
+
     try {
+      let fullResponse = '';
       for await (const chunk of core.handleMessageStream(question, undefined, mode)) {
         output.write(chunk);
+        fullResponse += chunk;
       }
       output.write('\n');
+
+      if (options.voice) {
+        console.log(colors.dim(`\n🔊 Speaking response aloud...`));
+        const tts = options.voiceProvider === 'os'
+          ? new NativeOsVoiceProvider().tts
+          : new SarvamTtsProvider();
+
+        const sentences = SentenceStreamingChunker.splitSentences(fullResponse);
+        for (const sentence of sentences) {
+          await tts.speak(sentence, { gender: 'female' });
+        }
+      }
     } catch (err: any) {
       console.error(formatActionableError(err));
       process.exit(1);
@@ -434,7 +490,7 @@ program
   .description('Interactive hands-free conversational voice command center (Phase 10)')
   .option('-s, --session <id>', 'Resume an existing session for seamless continuity')
   .option('-m, --mode <mode>', 'Initial mode (work|personal|study)', 'work')
-  .option('-p, --provider <provider>', 'Voice provider (os|mock|groq-whisper)', 'os')
+  .option('-p, --provider <provider>', 'Voice provider (sarvam|os|mock)', process.env.SARVAM_API_KEY ? 'sarvam' : 'os')
   .option('--briefing', 'Trigger audio daily briefing immediately upon start')
   .action(async (opts) => {
     try {

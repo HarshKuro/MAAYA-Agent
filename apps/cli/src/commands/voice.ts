@@ -11,6 +11,7 @@ import {
   NativeOsVoiceProvider,
   MockVoiceProvider,
   SarvamVoiceProvider,
+  NativeAudioRecorder,
   VoiceEvent,
 } from '@maaya/voice';
 import { colors, glyphs, drawBox, formatModeBadge, divider } from '../ui/theme.js';
@@ -95,6 +96,7 @@ export async function runVoiceCommand(
   if (options.briefing) {
     console.log(colors.cyan(`\n${glyphs.sparkle} Generating audio daily briefing...`));
     await adapter.executeSpokenBriefing();
+    await adapter.waitForPlayback();
   }
 
   // If running in text fallback / interactive terminal input mode
@@ -117,20 +119,29 @@ function printVoiceWelcomeBanner(
     `  ${glyphs.bullet} ${colors.bold('Engine:')}   ${colors.yellow(providerName)} (Female Voice Default)`,
     `  ${glyphs.bullet} ${colors.bold('Security:')} Hard confirmation gate enforced for destructive actions`,
     '',
-    colors.white('Conversational Voice Commands:'),
+    colors.white('Voice & Conversational Controls:'),
+    `  ${glyphs.arrow} Voice Input:    ${colors.muted('Type "r" (or "r 5") to record from microphone')}`,
+    `  ${glyphs.arrow} Voice Output:   ${colors.muted('Spoken aloud via Sarvam Bulbul TTS through speakers')}`,
     `  ${glyphs.arrow} Spoken Mode:    ${colors.muted('"Switch to study mode"')}`,
     `  ${glyphs.arrow} Voice Capture:  ${colors.muted('"Maaya, note that client requested revision"')}`,
-    `  ${glyphs.arrow} Spoken Briefing:${colors.muted('"What should I focus on today?"')}`,
-    `  ${glyphs.arrow} Corrections:    ${colors.muted('"Wait, Acme proposal is actually due tomorrow"')}`,
-    `  ${glyphs.arrow} Interruption:   ${colors.muted('Type "s" or speak during playback to interrupt')}`,
-    `  ${glyphs.arrow} Exit:           ${colors.muted('Type "exit" or Ctrl+C to return to shell')}`,
+    `  ${glyphs.arrow} Spoken Briefing:${colors.muted('"What should I focus on today?" (or /brief)')}`,
+    `  ${glyphs.arrow} Interruption:   ${colors.muted('Type "s" to stop active audio playback')}`,
+    `  ${glyphs.arrow} Exit:           ${colors.muted('Type "exit" to return to terminal')}`,
   ];
 
-  console.log('\n' + drawBox(lines, { width: 62, borderColor: colors.magenta }) + '\n');
+  console.log('\n' + drawBox(lines, { width: 64, borderColor: colors.magenta }) + '\n');
 }
 
 function handleVoiceEventLog(event: VoiceEvent): void {
   switch (event.type) {
+    case 'transcription_partial':
+      console.log(colors.dim(`\n${glyphs.sparkle} [Transcribing audio buffer]...`));
+      break;
+    case 'transcription_final':
+      if (event.payload?.transcript) {
+        console.log(colors.bold(colors.cyan(`\n🗣️  Recognized speech: "${event.payload.transcript}"`)));
+      }
+      break;
     case 'mode_switched':
       console.log(colors.green(`\n${glyphs.check} [Voice Mode Switched] => ${formatModeBadge(event.payload.toMode)}`));
       break;
@@ -159,20 +170,27 @@ async function runInteractiveVoiceLoop(adapter: VoiceSessionAdapter): Promise<vo
     output: process.stdout,
   });
 
+  const recorder = new NativeAudioRecorder();
+
   console.log(colors.dim(`\n${renderVoiceKeyboardControls()}`));
 
   try {
     while (true) {
       const statusBar = renderVoiceStatusBar({
         mode: adapter.getMode(),
-        status: 'idle',
+        status: adapter.getPlayback().getIsPlaying() ? 'speaking' : 'idle',
         providerName: 'VoiceEngine',
       });
-      const answer = await rl.question(`\n${statusBar}\n${colors.bold('🎤 Voice/Text > ')}`);
+      const answer = await rl.question(`\n${statusBar}\n${colors.bold('🎤 Voice/Text [r to speak, or type query] > ')}`);
       const trimmed = answer.trim();
 
-      if (!trimmed) continue;
+      if (!trimmed) {
+        console.log(colors.dim('Tip: Type "r" and press Enter to record your voice from the microphone, or type a query.'));
+        continue;
+      }
+
       if (trimmed.toLowerCase() === 'exit' || trimmed.toLowerCase() === 'quit') {
+        adapter.stopSpeaking();
         console.log(colors.muted('\nStopping voice session and returning to shell.\n'));
         break;
       }
@@ -186,13 +204,44 @@ async function runInteractiveVoiceLoop(adapter: VoiceSessionAdapter): Promise<vo
       if (trimmed.toLowerCase() === '/brief' || trimmed.toLowerCase() === '/briefing') {
         console.log(colors.cyan(`\n${glyphs.sparkle} [Generating Voice Briefing]...`));
         await adapter.executeSpokenBriefing();
+        await adapter.waitForPlayback();
         continue;
       }
 
-      // Process utterance through voice adapter
-      console.log(colors.dim(`\n[Transcribing/Thinking] ${renderVoiceWaveform(0.8, 14)}`));
+      if (trimmed.toLowerCase().startsWith('/mode ')) {
+        const newMode = trimmed.slice(6).trim();
+        const res = await adapter.handleUtterance(`Switch to ${newMode} mode`);
+        console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${res}`);
+        await adapter.waitForPlayback();
+        continue;
+      }
+
+      // Voice recording command: 'r', 'rec', 'record', or with seconds like 'r 7'
+      const recMatch = trimmed.match(/^(?:r|rec|record)(?:\s+(\d+))?$/i);
+      if (recMatch) {
+        const durationSec = recMatch[1] ? parseInt(recMatch[1], 10) : 5;
+        console.log(colors.bold(colors.red(`\n🎙️  [RECORDING] Microphone active for ${durationSec} seconds... Speak now!`)));
+        try {
+          const wavBuffer = await recorder.recordDuration(durationSec);
+          if (!wavBuffer || wavBuffer.length === 0) {
+            console.log(colors.yellow('\n⚠️  No audio captured from microphone. Please try again.'));
+            continue;
+          }
+          console.log(colors.cyan(`⏱️  [RECORDING COMPLETE] Transcribing speech...`));
+          const response = await adapter.processAudio(wavBuffer);
+          console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${response}`);
+          await adapter.waitForPlayback();
+        } catch (recErr: any) {
+          console.error(colors.red(`\n❌ Microphone recording error: ${recErr.message}`));
+        }
+        continue;
+      }
+
+      // Process typed utterance through voice adapter
+      console.log(colors.dim(`\n[Thinking] ${renderVoiceWaveform(0.8, 14)}`));
       const response = await adapter.handleUtterance(trimmed);
       console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${response}`);
+      await adapter.waitForPlayback();
     }
   } finally {
     rl.close();
