@@ -9,3 +9,4 @@ export * from './mock.js';
 export * from './native-os.js';
 export * from './groq-whisper.js';
 export * from './cloud-tts.js';
+export * from './vad.js';
