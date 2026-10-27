@@ -108,6 +108,8 @@ export type VoiceEventType =
   | 'note_captured'
   | 'confirmation_required'
   | 'confirmation_resolved'
+  | 'briefing_generated'
+  | 'correction_applied'
   | 'error';
 
 export interface VoiceEvent {

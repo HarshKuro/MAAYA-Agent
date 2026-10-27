@@ -21,6 +21,7 @@ import { InterruptionCoordinator } from './interruption.js';
 import { SpokenModeHandler } from './mode-switcher.js';
 import { SpokenNoteExtractor } from './note-capture.js';
 import { VoiceConfirmationManager } from './confirmation.js';
+import { VoiceBriefingSynthesizer, type VoiceBriefingData } from './briefing.js';
 
 export interface VoiceSessionAdapterOptions {
   core: MaayaCore;
@@ -31,6 +32,7 @@ export interface VoiceSessionAdapterOptions {
     capture(input: { rawText: string; activeMode?: Mode | string; source?: string }): Promise<any>;
   };
   operationalMetricsProvider?: () => Promise<Record<string, any>> | Record<string, any>;
+  briefingDataProvider?: () => Promise<VoiceBriefingData> | VoiceBriefingData;
   confirmationTimeoutMs?: number;
 }
 
@@ -45,6 +47,7 @@ export class VoiceSessionAdapter extends EventEmitter {
   private status: VoiceSessionStatus = 'idle';
   private inboxRepo?: VoiceSessionAdapterOptions['inboxRepository'];
   private metricsProvider?: VoiceSessionAdapterOptions['operationalMetricsProvider'];
+  private briefingDataProvider?: VoiceSessionAdapterOptions['briefingDataProvider'];
 
   constructor(options: VoiceSessionAdapterOptions) {
     super();
@@ -54,6 +57,7 @@ export class VoiceSessionAdapter extends EventEmitter {
     this.vad = new VoiceActivityDetector();
     this.inboxRepo = options.inboxRepository;
     this.metricsProvider = options.operationalMetricsProvider;
+    this.briefingDataProvider = options.briefingDataProvider;
 
     // Reuse existing session or create a new session in Core
     if (options.sessionId) {
@@ -111,6 +115,10 @@ export class VoiceSessionAdapter extends EventEmitter {
     this.playback.setTts(provider.tts);
   }
 
+  public setBriefingDataProvider(provider: VoiceSessionAdapterOptions['briefingDataProvider']): void {
+    this.briefingDataProvider = provider;
+  }
+
   /**
    * Primary voice message entrypoint. Accepts raw transcribed text or audio bytes.
    */
@@ -140,6 +148,11 @@ export class VoiceSessionAdapter extends EventEmitter {
     const noteText = this.detectSpokenNoteCapture(trimmed);
     if (noteText) {
       return this.executeSpokenNoteCapture(noteText);
+    }
+
+    // Check for spoken daily briefing request ("what should I focus on today")
+    if (VoiceBriefingSynthesizer.isBriefingRequest(trimmed)) {
+      return this.executeSpokenBriefing();
     }
 
     // If MAAYA is currently speaking and user spoke, trigger interruption
@@ -284,6 +297,36 @@ export class VoiceSessionAdapter extends EventEmitter {
     await this.speakDirectly(verbalConfirmation);
     this.setStatus('idle');
     return verbalConfirmation;
+  }
+
+  private async executeSpokenBriefing(): Promise<string> {
+    this.setStatus('thinking');
+    let data: VoiceBriefingData;
+    if (this.briefingDataProvider) {
+      data = await this.briefingDataProvider();
+    } else {
+      data = { mode: this.session.mode };
+    }
+
+    const spokenBriefing = VoiceBriefingSynthesizer.synthesize(data);
+    this.emitVoiceEvent('briefing_generated', { briefing: spokenBriefing, data });
+
+    this.core.sessionManager.addMessage(this.session.id, {
+      role: 'user',
+      content: 'What should I focus on today?',
+      timestamp: new Date(),
+      mode: this.session.mode,
+    });
+    this.core.sessionManager.addMessage(this.session.id, {
+      role: 'assistant',
+      content: spokenBriefing,
+      timestamp: new Date(),
+      mode: this.session.mode,
+    });
+
+    await this.speakDirectly(spokenBriefing);
+    this.setStatus('idle');
+    return spokenBriefing;
   }
 
   private setStatus(status: VoiceSessionStatus): void {
