@@ -11,3 +11,4 @@ export * from './groq-whisper.js';
 export * from './cloud-tts.js';
 export * from './vad.js';
 export * from './playback.js';
+export * from './adapter.js';
