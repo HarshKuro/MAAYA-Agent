@@ -45,6 +45,7 @@ export interface SpeechToText {
 export interface TtsOptions {
   voice?: string;
   gender?: TtsVoiceGender;
+  language?: string;
   rate?: number;
   pitch?: number;
   volume?: number;

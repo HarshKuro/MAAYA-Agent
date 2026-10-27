@@ -10,6 +10,7 @@ import {
   SessionContinuityManager,
   NativeOsVoiceProvider,
   MockVoiceProvider,
+  SarvamVoiceProvider,
   VoiceEvent,
 } from '@maaya/voice';
 import { colors, glyphs, drawBox, formatModeBadge, divider } from '../ui/theme.js';
@@ -40,17 +41,20 @@ export async function runVoiceCommand(
   deps: VoiceDependencies
 ): Promise<void> {
   const selectedMode: Mode = options.mode || 'work';
-  const providerName = options.provider || 'os';
+  const providerName = options.provider || (process.env.SARVAM_API_KEY ? 'sarvam' : 'os');
 
   // Resolve voice provider with fallback
   let provider = VoiceProviderRegistry.get(providerName);
   if (!provider) {
     if (providerName === 'mock') {
       provider = new MockVoiceProvider();
+    } else if (providerName === 'sarvam') {
+      provider = new SarvamVoiceProvider();
     } else {
       provider = new NativeOsVoiceProvider();
     }
   }
+
 
   // Create voice adapter wired to Core
   const adapter = new VoiceSessionAdapter({
