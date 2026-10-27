@@ -326,7 +326,7 @@ export class VoiceSessionAdapter extends EventEmitter {
     return verbalConfirmation;
   }
 
-  private async executeSpokenBriefing(): Promise<string> {
+  public async executeSpokenBriefing(): Promise<string> {
     this.setStatus('thinking');
     let data: VoiceBriefingData;
     if (this.briefingDataProvider) {
@@ -354,6 +354,11 @@ export class VoiceSessionAdapter extends EventEmitter {
     await this.speakDirectly(spokenBriefing);
     this.setStatus('idle');
     return spokenBriefing;
+  }
+
+  public onVoiceEvent(listener: VoiceEventListener): () => void {
+    this.on('voice_event', listener);
+    return () => this.off('voice_event', listener);
   }
 
   private setStatus(status: VoiceSessionStatus): void {

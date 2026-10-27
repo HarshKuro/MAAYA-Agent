@@ -59,7 +59,14 @@ export class VoiceRegistry {
     this.registerTts(provider.tts);
   }
 
-  public getProvider(id: string): VoiceProvider | undefined {
+  public getProvider(id?: string): VoiceProvider | undefined {
+    if (!id) {
+      try {
+        return this.getActiveProvider();
+      } catch {
+        return undefined;
+      }
+    }
     return this.providers.get(id);
   }
 
@@ -115,4 +122,21 @@ export class VoiceRegistry {
       rate: this.config.defaultSpeechRate,
     };
   }
+
+  private static defaultRegistryInstance = new VoiceRegistry();
+
+  public static get(id?: string): VoiceProvider | undefined {
+    return VoiceRegistry.defaultRegistryInstance.getProvider(id);
+  }
+
+  public static getDefault(): VoiceProvider {
+    return VoiceRegistry.defaultRegistryInstance.getActiveProvider();
+  }
+
+  public static register(provider: VoiceProvider): void {
+    VoiceRegistry.defaultRegistryInstance.registerProvider(provider);
+  }
 }
+
+export { VoiceRegistry as VoiceProviderRegistry };
+

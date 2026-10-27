@@ -65,6 +65,7 @@ import {
   formatStubMessage,
   stubs,
 } from './commands/stubs.js';
+import { runVoiceCommand } from './commands/voice.js';
 
 // Load .env
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -430,9 +431,33 @@ program
 // ==========================================
 program
   .command('voice')
-  .description('Hands-free conversational voice companion (Phase 10)')
-  .action(() => {
-    console.log(formatStubMessage(stubs.voice));
+  .description('Interactive hands-free conversational voice command center (Phase 10)')
+  .option('-s, --session <id>', 'Resume an existing session for seamless continuity')
+  .option('-m, --mode <mode>', 'Initial mode (work|personal|study)', 'work')
+  .option('-p, --provider <provider>', 'Voice provider (os|mock|groq-whisper)', 'os')
+  .option('--briefing', 'Trigger audio daily briefing immediately upon start')
+  .action(async (opts) => {
+    try {
+      const businessService = new BusinessContextService(getPool());
+      await runVoiceCommand(
+        {
+          session: opts.session,
+          mode: opts.mode as Mode,
+          provider: opts.provider,
+          briefing: opts.briefing,
+        },
+        {
+          core,
+          inboxRepo,
+          businessService,
+        }
+      );
+    } catch (err: any) {
+      console.error(formatActionableError(err));
+      process.exit(1);
+    } finally {
+      await closePool();
+    }
   });
 
 program
