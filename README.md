@@ -126,7 +126,7 @@ node apps/cli/dist/index.js doctor
 | `maaya voice` | Interactive hands-free conversational voice command center with live waveform |
 | `maaya voice -s <id>` | Resume active conversation in voice mode with bidirectional session state continuity |
 | `maaya voice --briefing` | Automatically generate and speak prioritized daily focus briefing |
-| `maaya voice -p <prov>` | Select speech engine (`os`, `mock`, `groq-whisper`) |
+| `maaya voice -p <prov>` | Select speech engine (`sarvam`, `os`, `mock`, `groq-whisper`) |
 | `maaya chat` | Interactive real-time conversational agent with streaming & `/mode` switching |
 | `maaya ask "<query>"` | Single-shot query streaming with distinct insight blocks |
 | `maaya status` | System status snapshot, active mode, and live operational counts |
@@ -178,7 +178,7 @@ node apps/cli/dist/index.js doctor
 MAAYA enforces strict automated testing before any phase completion:
 
 ```bash
-# Run full test suite (93+ tests covering Core, Memory, RAG, Reasoning, Business, Tools, Study, CLI, Voice)
+# Run full test suite (100 tests covering Core, Memory, RAG, Reasoning, Business, Tools, Study, CLI, Voice, Sarvam AI)
 npm test
 
 # Static type checking

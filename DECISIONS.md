@@ -180,3 +180,20 @@ Format:
 - Why: Hands-free voice companionship requires sub-second latency, natural conversational cadence, and bidirectional interruption without ever compromising data security or bypassing permission hard floors.
 - Alternatives considered: Running a separate voice-specific LLM system prompt (rejected because it forks business context, memory, and opposition logic from Core); allowing voice confidence scores above 0.95 to auto-execute destructive tools (strictly rejected under core invariant: voice confidence is never authorization).
 
+## D-018 — Integration of Sarvam AI Indic Speech (Saaras v4, Bulbul v4-flash) and Flagship Reasoning Model (sarvam-105b)
+- Date: 2026-10-27   - Phase: 10   - Status: accepted
+- Decision: Integrated Sarvam AI as a first-class Indic voice and reasoning provider:
+  1. Speech-to-Text (`SarvamSttProvider`):
+     - Uses Saaras v4 (`saaras:v4`) via `https://api.sarvam.ai/speech-to-text` with `api-subscription-key` authentication.
+     - Supports code-mixed Hinglish and Indian regional languages natively.
+  2. Text-to-Speech (`SarvamTtsProvider`):
+     - Uses Bulbul v4-flash (`bulbul:v4-flash`) via `https://api.sarvam.ai/text-to-speech`.
+     - Standardizes default female voice to `simran_en_customer`, matching MAAYA's female vocal identity.
+     - Decodes base64 audio response into standard PCM/WAV buffers and streams sentences via `SentenceStreamingChunker`.
+  3. Flagship Indian Language Reasoning (`SarvamAdapter`):
+     - Implemented `SarvamAdapter` in `@maaya/models` wrapping `sarvam-105b` over `https://api.sarvam.ai/v1/chat/completions`.
+     - Configured with `maxTokens` defaulting to 4096 to prevent reasoning token budget exhaustion on complex queries.
+- Why: MAAYA is architected for Indian developer context (Hinglish natural language extraction, Indian rupee currency normalization, and local business semantics). Integrating Sarvam AI provides native Indic speech synthesis and reasoning with zero external Python sidecar dependencies.
+- Alternatives considered: Calling third-party translation layers prior to speech synthesis (rejected; native Indic TTS and STT preserves natural cadences and nuances).
+
+

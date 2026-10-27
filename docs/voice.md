@@ -195,6 +195,9 @@ node apps/cli/dist/index.js voice --mode study --provider os
 
 # Immediately play daily audio briefing on launch
 node apps/cli/dist/index.js voice --briefing
+
+# Launch using Sarvam AI (Indian English / Hindi voice synthesis with Saaras v4 and Bulbul v4-flash)
+node apps/cli/dist/index.js voice --provider sarvam
 ```
 
 ### Keyboard Shortcuts in Voice Command Center:
@@ -203,3 +206,18 @@ node apps/cli/dist/index.js voice --briefing
 - **`/brief`**: Generate and speak the daily prioritized focus briefing.
 - **`/mode <mode>`**: Switch operating mode (`work` | `personal` | `study`).
 - **`exit`** or **`Ctrl+C`**: Cleanly teardown audio processes and exit.
+
+---
+
+## 9. Sarvam AI Indic Voice & Model Integration
+
+MAAYA natively supports **Sarvam AI** for specialized Indic and code-mixed Indian English audio and reasoning:
+- **Speech-to-Text**: Saaras v4 (`saaras:v4`) supporting multi-dialect transcription and code-mixing.
+- **Text-to-Speech**: Bulbul v4-flash (`bulbul:v4-flash`) with natural Indian female voice (`simran_en_customer`).
+- **Chat Reasoning**: `sarvam-105b` with native support for Indian contexts, Hindi/Indic languages, and reasoning tokens.
+
+Configure in `.env`:
+```bash
+SARVAM_API_KEY=your_key_here
+```
+
