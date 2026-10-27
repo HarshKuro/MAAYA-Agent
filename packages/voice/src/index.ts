@@ -16,4 +16,5 @@ export * from './mode-switcher.js';
 export * from './note-capture.js';
 export * from './confirmation.js';
 export * from './briefing.js';
+export * from './corrections.js';
 export * from './adapter.js';

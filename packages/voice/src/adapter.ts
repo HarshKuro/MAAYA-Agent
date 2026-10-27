@@ -22,6 +22,8 @@ import { SpokenModeHandler } from './mode-switcher.js';
 import { SpokenNoteExtractor } from './note-capture.js';
 import { VoiceConfirmationManager } from './confirmation.js';
 import { VoiceBriefingSynthesizer, type VoiceBriefingData } from './briefing.js';
+import { SpokenCorrectionHandler } from './corrections.js';
+import type { CommitmentRepository } from '@maaya/business';
 
 export interface VoiceSessionAdapterOptions {
   core: MaayaCore;
@@ -33,6 +35,8 @@ export interface VoiceSessionAdapterOptions {
   };
   operationalMetricsProvider?: () => Promise<Record<string, any>> | Record<string, any>;
   briefingDataProvider?: () => Promise<VoiceBriefingData> | VoiceBriefingData;
+  commitmentRepository?: CommitmentRepository;
+  spokenCorrectionHandler?: SpokenCorrectionHandler;
   confirmationTimeoutMs?: number;
 }
 
@@ -48,6 +52,7 @@ export class VoiceSessionAdapter extends EventEmitter {
   private inboxRepo?: VoiceSessionAdapterOptions['inboxRepository'];
   private metricsProvider?: VoiceSessionAdapterOptions['operationalMetricsProvider'];
   private briefingDataProvider?: VoiceSessionAdapterOptions['briefingDataProvider'];
+  private correctionHandler: SpokenCorrectionHandler;
 
   constructor(options: VoiceSessionAdapterOptions) {
     super();
@@ -58,6 +63,9 @@ export class VoiceSessionAdapter extends EventEmitter {
     this.inboxRepo = options.inboxRepository;
     this.metricsProvider = options.operationalMetricsProvider;
     this.briefingDataProvider = options.briefingDataProvider;
+    this.correctionHandler =
+      options.spokenCorrectionHandler ||
+      new SpokenCorrectionHandler({ commitmentRepo: options.commitmentRepository });
 
     // Reuse existing session or create a new session in Core
     if (options.sessionId) {
@@ -72,6 +80,10 @@ export class VoiceSessionAdapter extends EventEmitter {
       this.interruptionCoordinator.recordInterruption(payload?.cutOffSentence, payload?.reason);
       this.emitVoiceEvent('interrupted', payload);
     });
+  }
+
+  public getCorrectionHandler(): SpokenCorrectionHandler {
+    return this.correctionHandler;
   }
 
   public getSession(): Session {
@@ -156,9 +168,24 @@ export class VoiceSessionAdapter extends EventEmitter {
     }
 
     // If MAAYA is currently speaking and user spoke, trigger interruption
+    let interruptedSentence: string | undefined;
     if (this.playback.getIsPlaying()) {
       const cut = this.playback.interrupt('user_spoken_correction');
+      interruptedSentence = cut.cutOffSentence;
       this.interruptionCoordinator.recordInterruption(cut.cutOffSentence, 'user_spoken_correction');
+    }
+
+    // Check for conversational corrections updating commitments or memory
+    const correctionIntent = this.correctionHandler.detectCorrection(trimmed, {
+      inFlightSentence: interruptedSentence || this.interruptionCoordinator.getLastInterrupted()?.cutOffSentence,
+    });
+    if (correctionIntent) {
+      const result = await this.correctionHandler.applyCorrection(correctionIntent);
+      if (result.applied) {
+        this.emitVoiceEvent('correction_applied', { intent: correctionIntent, result });
+        await this.speakDirectly(result.spokenResponse);
+        return result.spokenResponse;
+      }
     }
 
     const enriched = this.interruptionCoordinator.enrichUtterance(trimmed);

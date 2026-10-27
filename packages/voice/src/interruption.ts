@@ -67,6 +67,10 @@ export class InterruptionCoordinator {
     return { ...this.state };
   }
 
+  public getLastInterrupted(): InterruptionContext | null {
+    return this.state.wasInterrupted ? { ...this.state } : null;
+  }
+
   public clear(): void {
     this.state = { wasInterrupted: false };
   }
