@@ -8,3 +8,4 @@ export * from './chunker.js';
 export * from './mock.js';
 export * from './native-os.js';
 export * from './groq-whisper.js';
+export * from './cloud-tts.js';
