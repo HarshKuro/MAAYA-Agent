@@ -20,6 +20,7 @@ import { VoiceActivityDetector } from './vad.js';
 import { InterruptionCoordinator } from './interruption.js';
 import { SpokenModeHandler } from './mode-switcher.js';
 import { SpokenNoteExtractor } from './note-capture.js';
+import { VoiceConfirmationManager } from './confirmation.js';
 
 export interface VoiceSessionAdapterOptions {
   core: MaayaCore;
@@ -39,16 +40,11 @@ export class VoiceSessionAdapter extends EventEmitter {
   private playback: AudioPlaybackController;
   private vad: VoiceActivityDetector;
   private interruptionCoordinator = new InterruptionCoordinator();
+  private confirmationManager = new VoiceConfirmationManager();
   private session: Session;
   private status: VoiceSessionStatus = 'idle';
   private inboxRepo?: VoiceSessionAdapterOptions['inboxRepository'];
   private metricsProvider?: VoiceSessionAdapterOptions['operationalMetricsProvider'];
-
-  private pendingConfirmation?: {
-    request: ConfirmationRequest;
-    resolve: (granted: boolean) => void;
-    timer: NodeJS.Timeout;
-  };
 
   constructor(options: VoiceSessionAdapterOptions) {
     super();
@@ -102,6 +98,14 @@ export class VoiceSessionAdapter extends EventEmitter {
     return this.interruptionCoordinator;
   }
 
+  public getConfirmationManager(): VoiceConfirmationManager {
+    return this.confirmationManager;
+  }
+
+  public getConfirmationHandler() {
+    return this.confirmationManager.createHandler((prompt) => this.speakDirectly(prompt));
+  }
+
   public setVoiceProvider(provider: VoiceProvider): void {
     this.provider = provider;
     this.playback.setTts(provider.tts);
@@ -115,8 +119,15 @@ export class VoiceSessionAdapter extends EventEmitter {
     if (!trimmed) return '';
 
     // Handle pending security confirmation first if active
-    if (this.pendingConfirmation) {
-      return this.handleSecurityConfirmationUtterance(trimmed);
+    if (this.confirmationManager.isPending()) {
+      const res = this.confirmationManager.processUtterance(trimmed);
+      if (res.handled) {
+        if (res.verbalResponse) {
+          await this.speakDirectly(res.verbalResponse);
+        }
+        this.emitVoiceEvent('confirmation_resolved', { granted: res.approved });
+        return res.verbalResponse || (res.approved ? 'Action confirmed.' : 'Action cancelled.');
+      }
     }
 
     // Check for spoken mode switching commands
@@ -212,27 +223,9 @@ export class VoiceSessionAdapter extends EventEmitter {
    * Spoken confirmation handler hook for Phase 7 security permission checks.
    */
   public requestConfirmation(request: ConfirmationRequest): Promise<boolean> {
-    return new Promise<boolean>((resolve) => {
-      this.emitVoiceEvent('confirmation_required', { request });
-
-      const spokenPrompt = `I need your confirmation before ${request.summary || request.toolName}. Do you approve?`;
-
-      const timer = setTimeout(() => {
-        if (this.pendingConfirmation) {
-          this.pendingConfirmation = undefined;
-          this.speakDirectly("Confirmation timed out. Action cancelled.");
-          resolve(false);
-        }
-      }, 30000);
-
-      this.pendingConfirmation = {
-        request,
-        resolve,
-        timer,
-      };
-
-      void this.speakDirectly(spokenPrompt);
-    });
+    this.emitVoiceEvent('confirmation_required', { request });
+    const handler = this.confirmationManager.createHandler((prompt) => this.speakDirectly(prompt));
+    return handler(request);
   }
 
   public async speakDirectly(text: string): Promise<void> {
@@ -291,31 +284,6 @@ export class VoiceSessionAdapter extends EventEmitter {
     await this.speakDirectly(verbalConfirmation);
     this.setStatus('idle');
     return verbalConfirmation;
-  }
-
-  private handleSecurityConfirmationUtterance(text: string): string {
-    if (!this.pendingConfirmation) return '';
-
-    const lower = text.toLowerCase();
-    clearTimeout(this.pendingConfirmation.timer);
-
-    const isAffirmative = /\b(yes|yeah|yep|confirm|approve|proceed|do it|okay|sure)\b/.test(lower);
-    const isNegative = /\b(no|nope|cancel|abort|stop|don't|deny)\b/.test(lower);
-
-    const resolver = this.pendingConfirmation.resolve;
-    this.pendingConfirmation = undefined;
-
-    if (isAffirmative && !isNegative) {
-      resolver(true);
-      this.emitVoiceEvent('confirmation_resolved', { granted: true });
-      void this.speakDirectly("Confirmed. Executing action.");
-      return "Action confirmed.";
-    } else {
-      resolver(false);
-      this.emitVoiceEvent('confirmation_resolved', { granted: false });
-      void this.speakDirectly("Action cancelled.");
-      return "Action cancelled.";
-    }
   }
 
   private setStatus(status: VoiceSessionStatus): void {

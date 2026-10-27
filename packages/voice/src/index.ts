@@ -14,4 +14,5 @@ export * from './playback.js';
 export * from './interruption.js';
 export * from './mode-switcher.js';
 export * from './note-capture.js';
+export * from './confirmation.js';
 export * from './adapter.js';
