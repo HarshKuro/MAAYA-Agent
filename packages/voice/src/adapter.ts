@@ -19,6 +19,7 @@ import { AudioPlaybackController } from './playback.js';
 import { VoiceActivityDetector } from './vad.js';
 import { InterruptionCoordinator } from './interruption.js';
 import { SpokenModeHandler } from './mode-switcher.js';
+import { SpokenNoteExtractor } from './note-capture.js';
 
 export interface VoiceSessionAdapterOptions {
   core: MaayaCore;
@@ -26,7 +27,7 @@ export interface VoiceSessionAdapterOptions {
   sessionId?: string;
   initialMode?: Mode;
   inboxRepository?: {
-    capture(text: string, sourceMode: Mode): Promise<{ id: string; raw_text: string }>;
+    capture(input: { rawText: string; activeMode?: Mode | string; source?: string }): Promise<any>;
   };
   operationalMetricsProvider?: () => Promise<Record<string, any>> | Record<string, any>;
   confirmationTimeoutMs?: number;
@@ -262,33 +263,31 @@ export class VoiceSessionAdapter extends EventEmitter {
   }
 
   private detectSpokenNoteCapture(text: string): string | null {
-    // Patterns: "Maaya, note that...", "Note that...", "Take a note: ...", "Capture note: ..."
-    const regex = /^(?:hey\s+)?maaya[,:]?\s*(?:take\s+a\s+note|note\s+that|note|remember\s+that|capture)\s*[:,-]?\s*(.+)$/i;
-    const match = text.match(regex);
-    if (match && match[1]) {
-      return match[1].trim();
-    }
-
-    const simpleRegex = /^(?:take\s+a\s+note|note\s+that|note:)\s*(.+)$/i;
-    const simpleMatch = text.match(simpleRegex);
-    if (simpleMatch && simpleMatch[1]) {
-      return simpleMatch[1].trim();
-    }
-
-    return null;
+    return SpokenNoteExtractor.extract(text);
   }
 
   private async executeSpokenNoteCapture(noteContent: string): Promise<string> {
+    let isOffline = false;
+    let capturedItem: any;
+
     if (this.inboxRepo) {
-      await this.inboxRepo.capture(noteContent, this.session.mode);
+      const res = await this.inboxRepo.capture({
+        rawText: noteContent,
+        activeMode: this.session.mode,
+        source: 'voice',
+      });
+      isOffline = !!res?.isOfflineQueue;
+      capturedItem = res?.item || res;
     }
 
     this.emitVoiceEvent('note_captured', {
       note: noteContent,
       mode: this.session.mode,
+      isOffline,
+      item: capturedItem,
     });
 
-    const verbalConfirmation = `Captured note to inbox: "${noteContent}".`;
+    const verbalConfirmation = SpokenNoteExtractor.formatConfirmation(noteContent, isOffline);
     await this.speakDirectly(verbalConfirmation);
     this.setStatus('idle');
     return verbalConfirmation;
