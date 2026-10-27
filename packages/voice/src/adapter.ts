@@ -18,6 +18,7 @@ import { SentenceStreamingChunker } from './chunker.js';
 import { AudioPlaybackController } from './playback.js';
 import { VoiceActivityDetector } from './vad.js';
 import { InterruptionCoordinator } from './interruption.js';
+import { SpokenModeHandler } from './mode-switcher.js';
 
 export interface VoiceSessionAdapterOptions {
   core: MaayaCore;
@@ -245,23 +246,16 @@ export class VoiceSessionAdapter extends EventEmitter {
   }
 
   private detectSpokenModeSwitch(text: string): Mode | null {
-    const clean = text.toLowerCase().replace(/[.,!]/g, '').trim();
-    // Patterns: "switch to <mode> mode", "change to <mode>", "go to <mode> mode"
-    const match = clean.match(/(?:switch|change|go|move)\s+(?:to|into)?\s*(work|personal|study)(?:\s+mode)?/i);
-    if (match && match[1]) {
-      const target = match[1].toLowerCase();
-      if (target === 'work' || target === 'personal' || target === 'study') {
-        return target as Mode;
-      }
-    }
-    return null;
+    return SpokenModeHandler.parse(text);
   }
 
   private async executeSpokenModeSwitch(targetMode: Mode): Promise<string> {
+    const oldMode = this.session.mode;
     this.core.setMode(this.session.id, targetMode);
-    this.emitVoiceEvent('mode_switched', { mode: targetMode });
+    this.session = this.core.getSession(this.session.id) || this.session;
+    this.emitVoiceEvent('mode_switched', { oldMode, mode: targetMode });
 
-    const verbalResponse = `Switched to ${targetMode} mode.`;
+    const verbalResponse = SpokenModeHandler.getConfirmation(targetMode);
     await this.speakDirectly(verbalResponse);
     this.setStatus('idle');
     return verbalResponse;

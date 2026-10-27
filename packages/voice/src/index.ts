@@ -12,4 +12,5 @@ export * from './cloud-tts.js';
 export * from './vad.js';
 export * from './playback.js';
 export * from './interruption.js';
+export * from './mode-switcher.js';
 export * from './adapter.js';
