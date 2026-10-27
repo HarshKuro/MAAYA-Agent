@@ -5,6 +5,12 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "dependencies": {
-    "@maaya/core": "*"
+    "@maaya/business": "*",
+    "@maaya/capture": "*",
+    "@maaya/config": "*",
+    "@maaya/core": "*",
+    "@maaya/memory": "*",
+    "@maaya/models": "*",
+    "@maaya/security": "*"
   }
 }

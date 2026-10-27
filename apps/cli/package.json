@@ -24,6 +24,7 @@
     "@maaya/security": "*",
     "@maaya/study": "*",
     "@maaya/tools": "*",
+    "@maaya/voice": "*",
     "commander": "^12.1.0"
   }
 }
