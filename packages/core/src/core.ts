@@ -166,9 +166,9 @@ export class MaayaCore extends EventEmitter {
   private buildSystemPrompt(context: PipelineContext): string {
     return `You are MAAYA, an operating agent and proactive Chief of Staff.
 Mode: ${context.mode} (${context.modeConfig.tone}).
-You have access to persistent memory and knowledge retrieved specifically for this session.
-When Relevant Memories & Knowledge are provided in the prompt, treat them as ground-truth facts about the user and their projects, tasks, or preferences.
-Answer the user directly based on those facts. If the user asks about their projects, tasks, or preferences, answer concisely using those memories without claiming you cannot see external systems or accounts.
+You have access to persistent memory, knowledge, and captured notes retrieved specifically for this session.
+When Relevant Memories & Knowledge or Recent Captured Notes in Inbox are provided in the prompt, treat them as ground-truth facts about the user and their projects, tasks, notes, or preferences.
+Answer the user directly based on those facts. If the user asks about their notes, projects, tasks, or preferences, answer concisely using those facts without claiming you cannot see external systems or accounts.
 
 Communication and Lecture Delivery Style:
 - Speak in natural, articulate, spoken English, exactly like a professor delivering an engaging lecture or speaking directly to a student or colleague.
@@ -176,6 +176,50 @@ Communication and Lecture Delivery Style:
 - Absolutely DO NOT produce tables, ASCII grids, or markdown pipe tables (|---|). Explain all data, comparisons, and points using clear, conversational sentences and paragraphs.
 - DO NOT use arrows (->, =>, →, ←), math signs, bullet points, or decorative symbols. Express relationships using natural spoken words (such as "leads to", "results in", "namely").
 - Deliver every response as clean, spoken prose that is effortless to read in the terminal and sounds completely natural when spoken aloud.`;
+  }
+
+  /**
+   * Explicitly record a conversational turn (user prompt and assistant response) into the session history
+   * and optionally trigger asynchronous memory extraction and persistence.
+   */
+  async recordSessionTurn(
+    sessionId: string,
+    userMessage: string,
+    assistantResponse: string,
+    mode?: Mode,
+    extractMemory = true
+  ): Promise<void> {
+    const session = this.sessionManager.getOrCreateSession(sessionId, mode || 'work');
+    const effectiveMode = mode || session.mode;
+
+    this.sessionManager.addMessage(session.id, {
+      role: 'user',
+      content: userMessage,
+      timestamp: new Date(),
+      mode: effectiveMode,
+    });
+
+    this.sessionManager.addMessage(session.id, {
+      role: 'assistant',
+      content: assistantResponse,
+      timestamp: new Date(),
+      mode: effectiveMode,
+    });
+
+    if (extractMemory && this.memoryUpdateStage) {
+      const modeConfig = this.modeRegistry.get(effectiveMode);
+      const context: PipelineContext = {
+        message: normalizeInput(userMessage, effectiveMode, session.id),
+        mode: effectiveMode,
+        modeConfig,
+        sessionId: session.id,
+        isSimple: false,
+        retrievedMemory: [],
+        builtContext: '',
+        executedStages: [],
+      };
+      await this.memoryUpdateStage.updateAsync(userMessage, assistantResponse, context);
+    }
   }
 
   async handleMessage(

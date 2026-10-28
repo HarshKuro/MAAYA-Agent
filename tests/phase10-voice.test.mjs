@@ -104,6 +104,12 @@ test('Phase 10 — Voice Subsystem & Interactive Companion Tests', async (t) => 
     );
     assert.ok(match, 'Captured note persisted via identical Phase 8 inbox repository');
     assert.equal(match.source, 'voice', 'Recorded with source: voice');
+
+    // Verify turn is preserved in multi-turn session history
+    const sessionHistory = adapter.getSession().history;
+    assert.ok(sessionHistory.length >= 2, 'Session history records both user note command and assistant response');
+    assert.ok(sessionHistory[sessionHistory.length - 2].content.includes('Client Acme requested revision'));
+    assert.ok(sessionHistory[sessionHistory.length - 1].content.includes('Saved note to inbox'));
   });
 
   await t.test('3. Voice security hard floor: destructive voice command requires explicit confirmation', async () => {

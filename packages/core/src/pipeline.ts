@@ -262,15 +262,25 @@ export interface BusinessBriefingProvider {
   getBriefing(mode?: string): Promise<string | null>;
 }
 
+export interface InboxProviderLike {
+  getRecentNotes(mode?: string, limit?: number): Promise<string[]>;
+}
+
 // Stage 4: Context Builder Stage
 export class ContextBuilderStage implements PipelineStage {
   name = 'context-builder';
   private hybridRetriever?: HybridRetrieverLike;
   private briefingProvider?: BusinessBriefingProvider;
+  private inboxProvider?: InboxProviderLike;
 
-  constructor(hybridRetriever?: HybridRetrieverLike, briefingProvider?: BusinessBriefingProvider) {
+  constructor(
+    hybridRetriever?: HybridRetrieverLike,
+    briefingProvider?: BusinessBriefingProvider,
+    inboxProvider?: InboxProviderLike
+  ) {
     this.hybridRetriever = hybridRetriever;
     this.briefingProvider = briefingProvider;
+    this.inboxProvider = inboxProvider;
   }
 
   setRetriever(hybridRetriever: HybridRetrieverLike): void {
@@ -279,6 +289,10 @@ export class ContextBuilderStage implements PipelineStage {
 
   setBriefingProvider(provider: BusinessBriefingProvider): void {
     this.briefingProvider = provider;
+  }
+
+  setInboxProvider(provider: InboxProviderLike): void {
+    this.inboxProvider = provider;
   }
 
   async execute(context: PipelineContext): Promise<string> {
@@ -336,6 +350,17 @@ export class ContextBuilderStage implements PipelineStage {
       contextStr += `\n\nRelevant Memories & Knowledge:\n${context.retrievedMemory
         .map((m) => `- ${m}`)
         .join('\n')}`;
+    }
+
+    if (this.inboxProvider) {
+      try {
+        const recentNotes = await this.inboxProvider.getRecentNotes(context.mode, 5);
+        if (recentNotes && recentNotes.length > 0) {
+          contextStr += `\n\nRecent Captured Notes in Inbox:\n${recentNotes
+            .map((n) => `- ${n}`)
+            .join('\n')}`;
+        }
+      } catch {}
     }
 
     // Cross-mode retrieval banner

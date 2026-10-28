@@ -150,25 +150,27 @@ export class VoiceSessionAdapter extends EventEmitter {
           await this.speakDirectly(res.verbalResponse);
         }
         this.emitVoiceEvent('confirmation_resolved', { granted: res.approved });
-        return res.verbalResponse || (res.approved ? 'Action confirmed.' : 'Action cancelled.');
+        const responseText = res.verbalResponse || (res.approved ? 'Action confirmed.' : 'Action cancelled.');
+        await this.recordTurn(trimmed, responseText, false);
+        return responseText;
       }
     }
 
     // Check for spoken mode switching commands
     const modeSwitch = this.detectSpokenModeSwitch(trimmed);
     if (modeSwitch) {
-      return this.executeSpokenModeSwitch(modeSwitch);
+      return this.executeSpokenModeSwitch(modeSwitch, trimmed);
     }
 
     // Check for spoken quick-capture note commands ("Maaya, note that...")
     const noteText = this.detectSpokenNoteCapture(trimmed);
     if (noteText) {
-      return this.executeSpokenNoteCapture(noteText);
+      return this.executeSpokenNoteCapture(noteText, trimmed);
     }
 
     // Check for spoken daily briefing request ("what should I focus on today")
     if (VoiceBriefingSynthesizer.isBriefingRequest(trimmed)) {
-      return this.executeSpokenBriefing();
+      return this.executeSpokenBriefing(trimmed);
     }
 
     // If MAAYA is currently speaking and user spoke, trigger interruption
@@ -188,6 +190,7 @@ export class VoiceSessionAdapter extends EventEmitter {
       if (result.applied) {
         this.emitVoiceEvent('correction_applied', { intent: correctionIntent, result });
         await this.speakDirectly(result.spokenResponse);
+        await this.recordTurn(trimmed, result.spokenResponse, true);
         return result.spokenResponse;
       }
     }
@@ -285,11 +288,44 @@ export class VoiceSessionAdapter extends EventEmitter {
     this.setStatus('idle');
   }
 
+  private async recordTurn(
+    userText: string,
+    assistantText: string,
+    extractMemory = false
+  ): Promise<void> {
+    try {
+      if (typeof (this.core as any).recordSessionTurn === 'function') {
+        await (this.core as any).recordSessionTurn(
+          this.session.id,
+          userText,
+          assistantText,
+          this.session.mode,
+          extractMemory
+        );
+      } else if ((this.core as any).sessionManager) {
+        (this.core as any).sessionManager.addMessage(this.session.id, {
+          role: 'user',
+          content: userText,
+          timestamp: new Date(),
+          mode: this.session.mode,
+        });
+        (this.core as any).sessionManager.addMessage(this.session.id, {
+          role: 'assistant',
+          content: assistantText,
+          timestamp: new Date(),
+          mode: this.session.mode,
+        });
+      }
+    } catch (err: any) {
+      console.warn(`[VoiceSessionAdapter] Failed to record turn: ${err.message}`);
+    }
+  }
+
   private detectSpokenModeSwitch(text: string): Mode | null {
     return SpokenModeHandler.parse(text);
   }
 
-  private async executeSpokenModeSwitch(targetMode: Mode): Promise<string> {
+  private async executeSpokenModeSwitch(targetMode: Mode, rawUtterance?: string): Promise<string> {
     const oldMode = this.session.mode;
     this.core.setMode(this.session.id, targetMode);
     this.session = this.core.getSession(this.session.id) || this.session;
@@ -297,6 +333,8 @@ export class VoiceSessionAdapter extends EventEmitter {
 
     const verbalResponse = SpokenModeHandler.getConfirmation(targetMode);
     await this.speakDirectly(verbalResponse);
+    await this.recordTurn(rawUtterance || `Switch to ${targetMode} mode`, verbalResponse, false);
+
     this.setStatus('idle');
     return verbalResponse;
   }
@@ -305,7 +343,7 @@ export class VoiceSessionAdapter extends EventEmitter {
     return SpokenNoteExtractor.extract(text);
   }
 
-  private async executeSpokenNoteCapture(noteContent: string): Promise<string> {
+  private async executeSpokenNoteCapture(noteContent: string, rawUtterance?: string): Promise<string> {
     let isOffline = false;
     let capturedItem: any;
 
@@ -329,11 +367,15 @@ export class VoiceSessionAdapter extends EventEmitter {
 
     const verbalConfirmation = SpokenNoteExtractor.formatConfirmation(noteContent, isOffline);
     await this.speakDirectly(verbalConfirmation);
+
+    const userPrompt = rawUtterance || `Maaya, note that ${noteContent}`;
+    await this.recordTurn(userPrompt, verbalConfirmation, true);
+
     this.setStatus('idle');
     return verbalConfirmation;
   }
 
-  public async executeSpokenBriefing(): Promise<string> {
+  public async executeSpokenBriefing(rawUtterance?: string): Promise<string> {
     this.setStatus('thinking');
     let data: VoiceBriefingData;
     if (this.briefingDataProvider) {
@@ -345,18 +387,7 @@ export class VoiceSessionAdapter extends EventEmitter {
     const spokenBriefing = VoiceBriefingSynthesizer.synthesize(data);
     this.emitVoiceEvent('briefing_generated', { briefing: spokenBriefing, data });
 
-    this.core.sessionManager.addMessage(this.session.id, {
-      role: 'user',
-      content: 'What should I focus on today?',
-      timestamp: new Date(),
-      mode: this.session.mode,
-    });
-    this.core.sessionManager.addMessage(this.session.id, {
-      role: 'assistant',
-      content: spokenBriefing,
-      timestamp: new Date(),
-      mode: this.session.mode,
-    });
+    await this.recordTurn(rawUtterance || 'What should I focus on today?', spokenBriefing, false);
 
     await this.speakDirectly(spokenBriefing);
     this.setStatus('idle');

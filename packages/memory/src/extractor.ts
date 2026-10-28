@@ -57,14 +57,14 @@ export class MemoryExtractor {
     // 1. Explicit memory directives
     // Suffix: "... keep it in you(r)? memory", "... remember this", "... keep this in mind"
     const suffixDirectiveMatch = text.match(
-      /^(.*?)(?:,\s*|\s+)(?:please\s+)?(?:keep|store|save|hold)(?:\s+(?:it|this|that))?\s*(?:in|to)?\s*(?:your|you|the)?\s*(?:memory|mind)\b[.!?]*$/i
+      /^(.*?)(?:,\s*|\s+)(?:(?:hey|hi|hello)\s+)?(?:maaya[,:\s]+)?(?:please\s+)?(?:keep|store|save|hold)(?:\s+(?:it|this|that))?\s*(?:in|to)?\s*(?:your|you|the)?\s*(?:memory|mind)\b[.!?]*$/i
     ) || text.match(
-      /^(.*?)(?:,\s*|\s+)(?:please\s+)?(?:remember|note)\s*(?:this|that|it)?\b[.!?]*$/i
+      /^(.*?)(?:,\s*|\s+)(?:(?:hey|hi|hello)\s+)?(?:maaya[,:\s]+)?(?:please\s+)?(?:remember|note)\s*(?:this|that|it)?\b[.!?]*$/i
     );
 
-    // Prefix: "remember that ...", "just remember ...", "remember of ...", "keep in memory that ...", "please remember ..."
+    // Prefix: "remember that ...", "just remember ...", "remember of ...", "keep in memory that ...", "Maaya, note that ...", "please remember ..."
     const prefixDirectiveMatch = text.match(
-      /^(?:(?:just|please|kindly|make sure to|can you|could you)\s+)*(?:remember(?:\s+(?:that|this|of|about))?|(?:keep|store|save|hold)(?:\s+(?:it|this|that))?\s*(?:in|to)?\s*(?:your|you|the)?\s*(?:memory|mind)(?:\s+(?:that|this|of|about))?|keep in mind(?:\s+(?:that|this|of|about))?|don'?t forget(?:\s+(?:that|this|to|about|of))?|note(?:\s+(?:that|this|down))?)(?::|\s+)?(.+)$/i
+      /^(?:(?:hey|hi|hello)\s+)?(?:maaya[,:\s]+)?(?:(?:just|please|kindly|make sure to|can you|could you)\s+)*(?:remember(?:\s+(?:that|this|of|about))?|(?:keep|store|save|hold)(?:\s+(?:it|this|that))?\s*(?:in|to)?\s*(?:your|you|the)?\s*(?:memory|mind)(?:\s+(?:that|this|of|about))?|keep in mind(?:\s+(?:that|this|of|about))?|don'?t forget(?:\s+(?:that|this|to|about|of))?|take\s+a\s+note(?:\s+(?:that|this|of))?|capture(?:\s+(?:that|this))?|note(?:\s+(?:that|this|down))?)(?::|\s+)?(.+)$/i
     );
 
     let rawStatement = '';

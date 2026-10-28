@@ -139,6 +139,17 @@ const core = new MaayaCore({
   permissionEngine,
 });
 
+core.contextBuilderStage.setInboxProvider({
+  async getRecentNotes(mode, limit = 5) {
+    try {
+      const items = await inboxRepo.list({ limit });
+      return items.map((i) => i.rawText);
+    } catch {
+      return [];
+    }
+  },
+});
+
 const program = new Command();
 
 program
