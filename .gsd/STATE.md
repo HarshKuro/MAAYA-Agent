@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-29T01:35:00Z
+updated: 2026-10-29T02:15:00Z
 ---
 
 # Project State
@@ -13,11 +13,14 @@ updated: 2026-10-29T01:35:00Z
 
 ## Last Action
 
-- Phase 10 Voice Engine thoroughly integrated, empirically verified with 102 passing tests across smoke and Phases 1 through 10 (0 failures, 0 regressions), and live hardware audio tested:
+- Phase 10 Voice Engine thoroughly integrated, empirically verified with 112 passing tests across smoke and Phases 1 through 10 (0 failures, 0 regressions), and live hardware audio tested:
+  - Diagnosed and resolved Windows microphone recording silence issue: legacy Windows MCI `winmm.dll` wavemapper returned digital zeros on Windows 11 with modern audio arrays and Bluetooth headsets.
+  - Implemented high-fidelity DirectShow hardware microphone capture in `NativeAudioRecorder` via FFmpeg, with intelligent device prioritization (detects Bluetooth headsets like CMF Buds 2, AirPods, and built-in Microphone Arrays).
+  - Added `calculateWavMetrics()` function measuring Root-Mean-Square (RMS) amplitude and peak percentage on 16-bit PCM WAV to differentiate active speech from muted silence.
+  - Added `/devices` and `/device <name>` interactive commands to `maaya voice` CLI and `--device` option to `maaya ask` for dynamic microphone switching.
+  - Integrated local GPU models (Kokoro-82M TTS and faster-whisper STT) via Docker Compose (`docker compose --profile local-voice up -d`) with NVIDIA RTX GPU reservation.
   - Fixed Sarvam Saaras v4 STT language code normalization (`en` normalized to `en-IN`, with support for all Indian language codes and auto-detect).
-  - Enhanced `NativeAudioRecorder` to configure 16kHz 16-bit PCM mono waveaudio capture on Windows for high-fidelity speech recognition.
-  - Added user feedback in `maaya voice` and `maaya ask` when microphone capture detects no speech or silence.
-  - Full hardware audio playback (`NativeAudioPlayer`) and microphone input (`NativeAudioRecorder`) verified live.
+  - Enhanced `NativeAudioPlayer` with FFplay fast-start playback and immediate process termination upon user interruption (`s` key).
 - Created `@maaya/voice` package implementing high-performance, single-core voice operating companion:
   - `packages/voice/src/types.ts`: Audio format, STT/TTS contracts, `VoiceEvent`, `VoiceSessionStatus`, and `VoiceConfirmationPrompt`.
   - `packages/voice/src/registry.ts`: `VoiceRegistry` and `VoiceProviderRegistry` with config defaults and female-voice defaults.

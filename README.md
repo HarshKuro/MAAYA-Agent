@@ -75,8 +75,11 @@ One-way, idempotent export strictly bounded to `<vault>/MAAYA/`. Tracks SHA-256 
 
 ### 7. Voice Operating Companion & Bidirectional Continuity (Phase 10)
 Hands-free, low-latency conversational voice engine sharing the exact same Core runtime, memory, reasoning, tools, and permissions.
+* **DirectShow Hardware Microphone Capture**: Cross-platform audio recording with auto-detection of Bluetooth headsets/earbuds (e.g. CMF Buds, AirPods) and microphone arrays via FFmpeg DirectShow, bypassing legacy WinMM silence bugs.
+* **Audio Energy & Silence Metrics**: Root-Mean-Square (RMS) amplitude and peak percentage calculation prevents false transcriptions on muted microphones.
+* **Interactive Microphone Switching**: View available hardware inputs with `/devices` and switch microphones mid-session with `/device <name>`.
 * **Sentence Streaming Chunker**: Sub-second Time-to-First-Audio (TTFA) with natural punctuation boundary chunking and currency normalization (`₹` $\rightarrow$ `"rupees"`).
-* **Interruption-Aware Playback**: Stops speaking immediately when the user speaks, preserving cut-off sentence context for conversational corrections.
+* **Interruption-Aware Playback**: Stops speaking immediately when the user speaks or types `s`, preserving cut-off sentence context for conversational corrections.
 * **Spoken Mode Switching & Quick Capture**: `"switch to study mode"` with verbal confirmation; `"Maaya, note that..."` routes directly into the Phase 8 inbox repository.
 * **Voice Security Hard Floor**: Destructive actions (`EXECUTE`, `DELETE`, etc.) strictly require verbal approval; voice confidence is never authorization.
 * **Cross-Platform Providers**: Native OS speech engines (female-default), Sarvam AI (Saaras v4 & Bulbul v4-flash), and local GPU models (Kokoro-82M TTS & faster-whisper STT).
@@ -141,12 +144,15 @@ node apps/cli/dist/index.js doctor
 | Command | Description |
 |---|---|
 | `maaya today` | Prioritized daily command-center briefing (mode-aware) |
-| `maaya voice` | Interactive hands-free conversational voice command center (`r` to record voice, `s` to interrupt) |
+| `maaya voice` | Interactive hands-free conversational voice command center (`r` to record, `s` to interrupt, `/devices` to list mics) |
 | `maaya voice -s <id>` | Resume active conversation in voice mode with bidirectional session state continuity |
 | `maaya voice --briefing` | Automatically generate and speak prioritized daily focus briefing |
-| `maaya voice -p <prov>` | Select speech engine (`sarvam`, `os`, `mock`, `groq-whisper`) |
+| `maaya voice -p <prov>` | Select speech engine (`sarvam`, `local`, `os`, `mock`) |
+| `maaya voice -d <name>` | Select audio recording input device (e.g. `Buds`, `Array`) |
 | `maaya chat` | Interactive real-time conversational agent with streaming & `/mode` switching |
-| `maaya ask "<query>"` | Single-shot query streaming; add `-v` for spoken voice output, `-r` for mic recording |
+| `maaya ask "<query>"` | Single-shot query streaming; add `-v` / `--voice` for spoken voice output, `-r` for mic recording |
+| `maaya ask "<query>" -v` | Ask query and speak response aloud via configured TTS engine |
+| `maaya ask -r 5 -v` | Record 5 seconds from microphone and speak response aloud |
 | `maaya status` | System status snapshot, active mode, and live operational counts |
 | `maaya doctor` | Comprehensive diagnostic preflight and actionable troubleshooting |
 

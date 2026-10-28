@@ -216,5 +216,20 @@ Format:
 - Why: Complete local privacy, offline operation, and ultra-low latency without dependence on external APIs or subscription quotas, utilizing the dedicated hardware already present on the user's workstation.
 - Alternatives considered: Running Ollama for speech (Ollama does not currently support Kokoro or faster-whisper natively); CPU-only inference (rejected because RTX 3050 GPU provides 4x-8x speedup and sub-second responsiveness).
 
+## D-020 — Hardware Audio Capture via DirectShow and RMS Silence Energy Metrics on Windows
+- Date: 2026-10-29   - Phase: 10 / Voice Hardware   - Status: accepted
+- Decision: Replaced legacy Windows WinMM waveaudio recording (`winmm.dll`) with DirectShow hardware capture via FFmpeg in `NativeAudioRecorder`:
+  1. DirectShow Driver Binding:
+     - WinMM `mciSendString` with `open new type waveaudio` binds to the legacy 16-bit Wave Mapper, which returns digital silence (RMS < 2.0, max 36 out of 32767) on modern Windows 11 with multi-device audio endpoints and modern Bluetooth drivers.
+     - DirectShow (`ffmpeg -f dshow -i audio="<device>" -ac 1 -ar 16000 -c:a pcm_s16le`) captures directly from the active hardware driver with 80-99% peak signal and rich audio fidelity.
+  2. Intelligent Device Prioritization:
+     - Automatically scans available DirectShow audio devices and prioritizes connected Bluetooth headsets/earbuds (e.g. CMF Buds, AirPods, Wireless Headsets) over internal microphone arrays, as users wearing earbuds expect their headset mic to be prioritized.
+     - Supports manual override via `MAAYA_AUDIO_DEVICE`, `--device <name>`, or interactive `/devices` and `/device <name>` commands.
+  3. Audio Energy & Silence Validation (`calculateWavMetrics`):
+     - Computes Root-Mean-Square (RMS) amplitude and peak percentage on 16-bit linear PCM WAV.
+     - Flags buffers with RMS < 8.0 or peak < 0.8% as silent/muted, alerting the user immediately rather than submitting empty noise to the STT engine.
+- Why: Ensures reliable, high-accuracy speech transcription across diverse Windows audio setups with immediate user feedback if the microphone is muted or inactive.
+- Alternatives considered: Using NAudio via C# P/Invoke (rejected due to COM memory protection violation risks in unmanaged PowerShell runspaces); relying solely on STT engine error returns (rejected because silent audio produces false "no speech" errors without diagnosing why).
+
 
 
