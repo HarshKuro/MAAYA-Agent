@@ -62,9 +62,9 @@ export class MemoryExtractor {
       /^(.*?)(?:,\s*|\s+)(?:please\s+)?(?:remember|note)\s*(?:this|that|it)?\b[.!?]*$/i
     );
 
-    // Prefix: "remember that ...", "keep in memory that ...", "please remember ..."
+    // Prefix: "remember that ...", "just remember ...", "remember of ...", "keep in memory that ...", "please remember ..."
     const prefixDirectiveMatch = text.match(
-      /^(?:please\s+)?(?:remember(?:\s+(?:that|this))?|(?:keep|store|save)(?:\s+(?:it|this|that))?\s*(?:in|to)?\s*(?:your|you|the)?\s*(?:memory|mind)|note(?:\s+(?:that|this))?)(?::|\s+)?(.+)$/i
+      /^(?:(?:just|please|kindly|make sure to|can you|could you)\s+)*(?:remember(?:\s+(?:that|this|of|about))?|(?:keep|store|save|hold)(?:\s+(?:it|this|that))?\s*(?:in|to)?\s*(?:your|you|the)?\s*(?:memory|mind)(?:\s+(?:that|this|of|about))?|keep in mind(?:\s+(?:that|this|of|about))?|don'?t forget(?:\s+(?:that|this|to|about|of))?|note(?:\s+(?:that|this|down))?)(?::|\s+)?(.+)$/i
     );
 
     let rawStatement = '';
@@ -74,7 +74,9 @@ export class MemoryExtractor {
       rawStatement = suffixDirectiveMatch[1].trim();
       isExplicit = true;
     } else if (prefixDirectiveMatch && prefixDirectiveMatch[1].trim().length > 3) {
-      rawStatement = prefixDirectiveMatch[1].trim();
+      let raw = prefixDirectiveMatch[1].trim();
+      raw = raw.replace(/^(?:that|this|of|about)\s+/i, '').trim();
+      rawStatement = raw;
       isExplicit = true;
     }
 

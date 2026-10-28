@@ -179,8 +179,14 @@ You have access to persistent memory and knowledge retrieved specifically for th
 When Relevant Memories & Knowledge are provided in the prompt, treat them as ground-truth facts about the user and their projects, tasks, or preferences.
 Answer the user directly based on those facts. If the user asks about their projects, tasks, or preferences, answer concisely using those memories without claiming you cannot see external systems or accounts.`;
 
+    const history = this.sessionManager.getSession(context.sessionId)?.history || [];
+    const priorHistory = history.slice(0, -1).slice(-10);
     const chatMessages = [
       { role: 'system' as const, content: systemPrompt },
+      ...priorHistory.map((m) => ({
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+      })),
       { role: 'user' as const, content: prompt },
     ];
 
@@ -227,8 +233,14 @@ You have access to persistent memory and knowledge retrieved specifically for th
 When Relevant Memories & Knowledge are provided in the prompt, treat them as ground-truth facts about the user and their projects, tasks, or preferences.
 Answer the user directly based on those facts. If the user asks about their projects, tasks, or preferences, answer concisely using those memories without claiming you cannot see external systems or accounts.`;
 
+    const history = this.sessionManager.getSession(context.sessionId)?.history || [];
+    const priorHistory = history.slice(0, -1).slice(-10);
     const chatMessages = [
       { role: 'system' as const, content: systemPrompt },
+      ...priorHistory.map((m) => ({
+        role: m.role as 'user' | 'assistant',
+        content: m.content,
+      })),
       { role: 'user' as const, content: prompt },
     ];
 
