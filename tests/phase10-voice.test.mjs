@@ -17,6 +17,9 @@ import {
   SpokenCorrectionHandler,
   SessionContinuityManager,
   VoiceSessionAdapter,
+  NativeAudioRecorder,
+  NativeAudioPlayer,
+  calculateWavMetrics,
 } from '../packages/voice/dist/index.js';
 import { InboxRepository } from '../packages/capture/dist/index.js';
 import { CommitmentRepository } from '../packages/business/dist/index.js';
@@ -288,6 +291,36 @@ test('Phase 10 — Voice Subsystem & Interactive Companion Tests', async (t) => 
     const nativeProvider = new NativeOsVoiceProvider();
     assert.ok(nativeProvider.tts.id.includes('native'), 'Native OS TTS provider id matches');
     assert.ok(nativeProvider.name.includes('Native OS'), 'Cross-platform native OS provider available');
+  });
+
+  await t.test('9. NativeAudioRecorder device discovery and intelligent microphone selection', () => {
+    const recorder = new NativeAudioRecorder();
+    assert.ok(typeof recorder.listDevices === 'function', 'listDevices function exposed');
+    assert.ok(typeof recorder.getDefaultDevice === 'function', 'getDefaultDevice exposed');
+    assert.ok(typeof NativeAudioRecorder.hasFFmpeg === 'function', 'hasFFmpeg utility exposed');
+
+    // Test device switching
+    recorder.setDevice('Test Buds Mic');
+    assert.equal(recorder.getActiveDevice(), 'Test Buds Mic', 'Explicitly selected device overrides default');
+  });
+
+  await t.test('10. calculateWavMetrics differentiates silence from active audio signal', () => {
+    // 1. Digital silence: 44-byte header + 100 zero samples
+    const silentWav = Buffer.alloc(44 + 200, 0);
+    const silentMetrics = calculateWavMetrics(silentWav);
+    assert.equal(silentMetrics.isSilent, true, 'Zero-amplitude buffer detected as silent');
+    assert.equal(silentMetrics.rms, 0, 'RMS of zeroes is 0');
+    assert.equal(silentMetrics.peakPercent, 0, 'Peak percent is 0%');
+
+    // 2. Active audio signal: sine wave or loud samples
+    const activeWav = Buffer.alloc(44 + 200);
+    for (let i = 44; i < activeWav.length - 1; i += 2) {
+      activeWav.writeInt16LE(16000, i); // ~50% amplitude
+    }
+    const activeMetrics = calculateWavMetrics(activeWav);
+    assert.equal(activeMetrics.isSilent, false, 'Non-zero signal is not silent');
+    assert.ok(activeMetrics.rms > 1000, 'RMS reflects non-zero signal level');
+    assert.ok(activeMetrics.peakPercent > 40, 'Peak percent reflects high volume');
   });
 
   await closePool();

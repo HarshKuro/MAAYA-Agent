@@ -2,20 +2,30 @@
  * Cross-Platform Native Audio Playback (Phase 10)
  *
  * Plays audio buffers directly to host system speakers:
- * - Windows: PowerShell System.Media.SoundPlayer (.wav)
- * - macOS: /usr/bin/afplay
- * - Linux: aplay / paplay
+ * - FFplay (Windows / macOS / Linux if available): low latency, format-agnostic, immediate kill
+ * - Windows Fallback: PowerShell System.Media.SoundPlayer (.wav)
+ * - macOS Fallback: /usr/bin/afplay
+ * - Linux Fallback: aplay / paplay
  *
  * Supports immediate cancellation and termination on interruption.
  */
 
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import * as os from 'node:os';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 export class NativeAudioPlayer {
   private currentProcess?: ChildProcess;
+
+  public static hasFfplay(): boolean {
+    try {
+      const res = spawnSync('ffplay', ['-version'], { stdio: 'ignore' });
+      return res.status === 0;
+    } catch {
+      return false;
+    }
+  }
 
   public async playBuffer(audioBuffer: Buffer | Uint8Array, format: string = 'wav'): Promise<void> {
     const platform = os.platform();
@@ -27,7 +37,9 @@ export class NativeAudioPlayer {
     try {
       fs.writeFileSync(tempFile, Buffer.from(audioBuffer));
 
-      if (platform === 'win32') {
+      if (NativeAudioPlayer.hasFfplay()) {
+        await this.runProcess('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'quiet', tempFile]);
+      } else if (platform === 'win32') {
         const script = `$p = New-Object System.Media.SoundPlayer '${tempFile.replace(/'/g, "''")}'; $p.PlaySync(); $p.Dispose();`;
         await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
       } else if (platform === 'darwin') {
@@ -55,7 +67,11 @@ export class NativeAudioPlayer {
   public stop(): void {
     if (this.currentProcess && !this.currentProcess.killed) {
       try {
-        this.currentProcess.kill('SIGTERM');
+        if (os.platform() === 'win32' && this.currentProcess.pid) {
+          spawnSync('taskkill', ['/pid', String(this.currentProcess.pid), '/f', '/t'], { stdio: 'ignore' });
+        } else {
+          this.currentProcess.kill('SIGTERM');
+        }
       } catch {
         // Safe ignore
       }
