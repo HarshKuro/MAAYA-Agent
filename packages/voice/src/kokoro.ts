@@ -104,8 +104,8 @@ export class KokoroTtsProvider implements TextToSpeech {
         voiceName: voice,
       };
     } catch (err: any) {
-      if (process.env.DEBUG_VOICE) {
-        console.warn('[KokoroTts] Synthesis error (server offline?):', err.message);
+      if (process.env.DEBUG_VOICE || process.env.NODE_ENV !== 'production') {
+        console.warn(`⚠️ [Kokoro TTS Offline]: Cannot reach local server at ${this.baseUrl}.\n   To start GPU voice models: docker compose --profile local-voice up -d`);
       }
       const dummy = Buffer.from(`KOKORO_TTS_FALLBACK:${cleanedText}`, 'utf-8');
       return {
@@ -159,8 +159,15 @@ export class KokoroTtsProvider implements TextToSpeech {
       if (res.audio && res.audio.length > 0 && !res.audio.toString().startsWith('KOKORO_TTS_FALLBACK')) {
         await this.player.playBuffer(res.audio, 'wav');
       } else {
-        const simulatedDuration = Math.min(text.length * 35, 2000);
-        await new Promise(r => setTimeout(r, simulatedDuration));
+        console.warn('⚠️ [Kokoro TTS]: Local voice container offline. Falling back to native system voice.');
+        try {
+          const { NativeOsVoiceProvider } = await import('./native-os.js');
+          const osProvider = new NativeOsVoiceProvider();
+          await osProvider.tts.speak(text, options);
+        } catch {
+          const simulatedDuration = Math.min(text.length * 35, 2000);
+          await new Promise(r => setTimeout(r, simulatedDuration));
+        }
       }
     } finally {
       this.isSpeaking = false;

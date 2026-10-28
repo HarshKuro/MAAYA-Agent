@@ -115,7 +115,7 @@ export class SarvamSttProvider implements SpeechToText {
       const res = await fetch('https://api.sarvam.ai/speech-to-text', {
         method: 'POST',
         headers: {
-          'api-subscription-key': this.apiKey,
+          'api-subscription-key': apiKey,
         },
         body: formData,
       });
@@ -192,7 +192,7 @@ export class SarvamTtsProvider implements TextToSpeech {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'api-subscription-key': this.apiKey,
+          'api-subscription-key': apiKey,
         },
         body: JSON.stringify({
           inputs: [cleanedText],
@@ -275,10 +275,18 @@ export class SarvamTtsProvider implements TextToSpeech {
         await this.player.playBuffer(res.audio, 'wav');
       } else {
         if (!key) {
-          console.warn('⚠️ [Sarvam TTS]: SARVAM_API_KEY is missing. Spoken audio cannot play.');
+          console.warn('⚠️ [Sarvam TTS]: SARVAM_API_KEY is missing. Falling back to native system voice.');
+        } else {
+          console.warn('⚠️ [Sarvam TTS]: Synthesis returned fallback. Falling back to native system voice.');
         }
-        const simulatedDuration = Math.min(text.length * 35, 2000);
-        await new Promise(r => setTimeout(r, simulatedDuration));
+        try {
+          const { NativeOsVoiceProvider } = await import('./native-os.js');
+          const osProvider = new NativeOsVoiceProvider();
+          await osProvider.tts.speak(text, options);
+        } catch {
+          const simulatedDuration = Math.min(text.length * 35, 2000);
+          await new Promise(r => setTimeout(r, simulatedDuration));
+        }
       }
     } finally {
       this.isSpeaking = false;

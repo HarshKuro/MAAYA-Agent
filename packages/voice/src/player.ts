@@ -28,6 +28,10 @@ export class NativeAudioPlayer {
   }
 
   public async playBuffer(audioBuffer: Buffer | Uint8Array, format: string = 'wav'): Promise<void> {
+    if (!audioBuffer || audioBuffer.length < 100) {
+      return;
+    }
+
     const platform = os.platform();
     const tempFile = path.join(
       os.tmpdir(),
@@ -39,12 +43,13 @@ export class NativeAudioPlayer {
 
       if (platform === 'win32') {
         let played = false;
-        if (NativeAudioPlayer.hasFfplay()) {
-          played = await this.runProcess('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'error', tempFile]);
-        }
-        if (!played) {
+        // On Windows, System.Media.SoundPlayer connects directly to Windows Audio Session (WASAPI)
+        if (format === 'wav') {
           const script = `$p = New-Object System.Media.SoundPlayer '${tempFile.replace(/'/g, "''")}'; $p.PlaySync(); $p.Dispose();`;
-          await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
+          played = await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
+        }
+        if (!played && NativeAudioPlayer.hasFfplay()) {
+          played = await this.runProcess('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'error', tempFile]);
         }
       } else if (NativeAudioPlayer.hasFfplay()) {
         await this.runProcess('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'error', tempFile]);

@@ -111,8 +111,18 @@ export class FasterWhisperSttProvider implements SpeechToText {
         language: data.language || lang,
       };
     } catch (err: any) {
-      if (process.env.DEBUG_VOICE) {
-        console.warn('[faster-whisper STT] Error (server offline?):', err.message);
+      if (process.env.DEBUG_VOICE || process.env.NODE_ENV !== 'production') {
+        console.warn(`⚠️ [faster-whisper STT Offline]: Cannot reach local server at ${this.baseUrl}.\n   To start GPU voice models: docker compose --profile local-voice up -d`);
+      }
+      const sarvamKey = process.env.SARVAM_API_KEY;
+      if (sarvamKey) {
+        try {
+          const { SarvamSttProvider } = await import('./sarvam.js');
+          const sarvamStt = new SarvamSttProvider({ apiKey: sarvamKey });
+          return await sarvamStt.transcribe(uint8, options);
+        } catch {
+          // Ignore
+        }
       }
       return {
         text: '',
