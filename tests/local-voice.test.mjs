@@ -31,12 +31,12 @@ test('Local Voice Models (Kokoro-82M TTS & faster-whisper STT) Tests', async (t)
     const emptyRes = await tts.synthesize('');
     assert.equal(emptyRes.audio.length, 0);
 
-    // Plain text returns offline fallback without throwing
+    // Plain text returns valid audio (real neural audio when server is online, or clean fallback)
     const res = await tts.synthesize('Hello from Kokoro local voice.');
     assert.equal(res.format, 'wav');
     assert.equal(res.voiceName, 'af_bella');
     assert.ok(res.audio.length > 0);
-    assert.ok(res.audio.toString().includes('KOKORO_TTS_FALLBACK'));
+    assert.ok(res.audio.length > 100 || res.audio.toString().includes('KOKORO_TTS_FALLBACK'));
   });
 
   await t.test('3. KokoroTtsProvider streaming yields chunked sentences', async () => {

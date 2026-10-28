@@ -43,13 +43,14 @@ export class NativeAudioPlayer {
 
       if (platform === 'win32') {
         let played = false;
-        // On Windows, System.Media.SoundPlayer connects directly to Windows Audio Session (WASAPI)
-        if (format === 'wav') {
-          const script = `$p = New-Object System.Media.SoundPlayer '${tempFile.replace(/'/g, "''")}'; $p.PlaySync(); $p.Dispose();`;
-          played = await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
-        }
-        if (!played && NativeAudioPlayer.hasFfplay()) {
+        // ffplay handles 24kHz (Kokoro), 22kHz (Sarvam), MP3, WAV, PCM, and all audio formats with ultra-low latency
+        if (NativeAudioPlayer.hasFfplay()) {
           played = await this.runProcess('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'error', tempFile]);
+        }
+        // Fallback to PowerShell SoundPlayer with strict error handling if ffplay is not installed
+        if (!played) {
+          const script = `$ErrorActionPreference = 'Stop'; try { $p = New-Object System.Media.SoundPlayer '${tempFile.replace(/'/g, "''")}'; $p.PlaySync(); $p.Dispose(); exit 0 } catch { exit 1 }`;
+          await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
         }
       } else if (NativeAudioPlayer.hasFfplay()) {
         await this.runProcess('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'error', tempFile]);

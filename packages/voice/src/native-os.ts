@@ -34,14 +34,17 @@ export class NativeOsTextToSpeech implements TextToSpeech {
 
     try {
       if (platform === 'win32') {
-        // Windows PowerShell System.Speech write to WAV file
+        // Windows PowerShell System.Speech write to WAV file with Base64 encoding to prevent quote/newline corruption
         const gender = options?.gender || 'female';
+        const b64 = Buffer.from(text, 'utf-8').toString('base64');
         const script = `
 Add-Type -AssemblyName System.Speech;
 $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer;
 ${gender === 'female' ? '$synth.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female);' : ''}
 $synth.SetOutputToWaveFile('${tempFile.replace(/\\/g, '\\\\')}');
-$synth.Speak('${text.replace(/'/g, "''")}');
+$b = [System.Convert]::FromBase64String('${b64}');
+$t = [System.Text.Encoding]::UTF8.GetString($b);
+$synth.Speak($t);
 $synth.Dispose();
 `;
         await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
@@ -89,16 +92,19 @@ $synth.Dispose();
 
     try {
       if (platform === 'win32') {
-        // Windows System.Speech speak directly
+        // Windows System.Speech speak directly with Base64 encoding for quote/newline resilience
         const gender = options?.gender || 'female';
         const rate = options?.rate ? Math.min(10, Math.max(-10, Math.round((options.rate - 1.0) * 5))) : 0;
+        const b64 = Buffer.from(text, 'utf-8').toString('base64');
         const script = `
 Add-Type -AssemblyName System.Speech;
 $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer;
 $synth.Rate = ${rate};
 ${gender === 'female' ? '$synth.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female);' : ''}
 ${options?.voice ? `$synth.SelectVoice('${options.voice.replace(/'/g, "''")}');` : ''}
-$synth.Speak('${text.replace(/'/g, "''")}');
+$b = [System.Convert]::FromBase64String('${b64}');
+$t = [System.Text.Encoding]::UTF8.GetString($b);
+$synth.Speak($t);
 $synth.Dispose();
 `;
         await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
