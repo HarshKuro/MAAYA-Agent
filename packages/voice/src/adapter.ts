@@ -274,9 +274,10 @@ export class VoiceSessionAdapter extends EventEmitter {
   }
 
   public async speakDirectly(text: string): Promise<void> {
+    const cleaned = SentenceStreamingChunker.cleanForSpeech(text);
     this.setStatus('speaking');
     this.playback.reset();
-    this.playback.enqueue(text, 0, { gender: 'female' });
+    this.playback.enqueue(cleaned, 0, { gender: 'female' });
   }
 
   public stopSpeaking(): void {

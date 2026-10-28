@@ -163,6 +163,21 @@ export class MaayaCore extends EventEmitter {
     return { context, prompt };
   }
 
+  private buildSystemPrompt(context: PipelineContext): string {
+    return `You are MAAYA, an operating agent and proactive Chief of Staff.
+Mode: ${context.mode} (${context.modeConfig.tone}).
+You have access to persistent memory and knowledge retrieved specifically for this session.
+When Relevant Memories & Knowledge are provided in the prompt, treat them as ground-truth facts about the user and their projects, tasks, or preferences.
+Answer the user directly based on those facts. If the user asks about their projects, tasks, or preferences, answer concisely using those memories without claiming you cannot see external systems or accounts.
+
+Communication and Lecture Delivery Style:
+- Speak in natural, articulate, spoken English, exactly like a professor delivering an engaging lecture or speaking directly to a student or colleague.
+- Absolutely DO NOT use bold or italic formatting. Never use single star (*) or double star (**), asterisks, or underscores. Use only regular, plain words.
+- Absolutely DO NOT produce tables, ASCII grids, or markdown pipe tables (|---|). Explain all data, comparisons, and points using clear, conversational sentences and paragraphs.
+- DO NOT use arrows (->, =>, →, ←), math signs, bullet points, or decorative symbols. Express relationships using natural spoken words (such as "leads to", "results in", "namely").
+- Deliver every response as clean, spoken prose that is effortless to read in the terminal and sounds completely natural when spoken aloud.`;
+  }
+
   async handleMessage(
     rawInput: string,
     sessionId?: string,
@@ -173,11 +188,7 @@ export class MaayaCore extends EventEmitter {
     const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics, initialToolCalls);
     const provider = this.modelProvider as any;
 
-    const systemPrompt = `You are MAAYA, an operating agent and proactive Chief of Staff.
-Mode: ${context.mode} (${context.modeConfig.tone}).
-You have access to persistent memory and knowledge retrieved specifically for this session.
-When Relevant Memories & Knowledge are provided in the prompt, treat them as ground-truth facts about the user and their projects, tasks, or preferences.
-Answer the user directly based on those facts. If the user asks about their projects, tasks, or preferences, answer concisely using those memories without claiming you cannot see external systems or accounts.`;
+    const systemPrompt = this.buildSystemPrompt(context);
 
     const history = this.sessionManager.getSession(context.sessionId)?.history || [];
     const priorHistory = history.slice(0, -1).slice(-10);
@@ -204,6 +215,13 @@ Answer the user directly based on those facts. If the user asks about their proj
       throw new Error(`Model provider '${provider.name}' does not implement chat or generateText.`);
     }
 
+    // Clean any accidental bold/italic asterisks or arrows from LLM output
+    response = response.replace(/\*{2,3}([^*]+)\*{2,3}/g, '$1');
+    response = response.replace(/\*([^*]+)\*/g, '$1');
+    response = response.replace(/\*+/g, '');
+    response = response.replace(/\s*(?:-->|->|==>|=>|→|⇒)\s*/g, ' to ');
+    response = response.replace(/\s*(?:<--|<-|<==|←|⇐)\s*/g, ' from ');
+
     this.sessionManager.addMessage(context.sessionId, {
       role: 'assistant',
       content: response,
@@ -227,11 +245,7 @@ Answer the user directly based on those facts. If the user asks about their proj
     const { context, prompt } = await this.runPipeline(rawInput, sessionId, requestedMode, operationalMetrics, initialToolCalls);
     const provider = this.modelProvider as any;
 
-    const systemPrompt = `You are MAAYA, an operating agent and proactive Chief of Staff.
-Mode: ${context.mode} (${context.modeConfig.tone}).
-You have access to persistent memory and knowledge retrieved specifically for this session.
-When Relevant Memories & Knowledge are provided in the prompt, treat them as ground-truth facts about the user and their projects, tasks, or preferences.
-Answer the user directly based on those facts. If the user asks about their projects, tasks, or preferences, answer concisely using those memories without claiming you cannot see external systems or accounts.`;
+    const systemPrompt = this.buildSystemPrompt(context);
 
     const history = this.sessionManager.getSession(context.sessionId)?.history || [];
     const priorHistory = history.slice(0, -1).slice(-10);

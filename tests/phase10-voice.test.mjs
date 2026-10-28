@@ -323,5 +323,29 @@ test('Phase 10 — Voice Subsystem & Interactive Companion Tests', async (t) => 
     assert.ok(activeMetrics.peakPercent > 40, 'Peak percent reflects high volume');
   });
 
+  await t.test('11. Sentence streaming chunker strips single and double stars, tables, arrows, and symbols', () => {
+    // 1. Single and double stars (both paired and dangling)
+    const starText = '**Monkey data banana** and *banana data monkey* with a stray ** double star and a single * star.';
+    const cleanedStars = SentenceStreamingChunker.cleanForSpeech(starText);
+    assert.ok(!cleanedStars.includes('*'), 'Must not contain any single or double stars');
+    assert.ok(cleanedStars.includes('Monkey data banana and banana data monkey'), 'Preserved spoken words naturally');
+
+    // 2. Markdown tables
+    const tableText = '| Concept | Application |\n| :--- | :--- |\n| Neural TTS | Local voice playback |\n| Fast STT | Speech to text |';
+    const cleanedTable = SentenceStreamingChunker.cleanForSpeech(tableText);
+    assert.ok(!cleanedTable.includes('|'), 'Must not contain table pipe characters');
+    assert.ok(!cleanedTable.includes('---'), 'Must not contain table separator bars');
+    assert.ok(cleanedTable.includes('Neural TTS, Local voice playback'), 'Table row rendered as natural spoken clause');
+
+    // 3. Arrows and signs
+    const arrowText = 'Research -> Implementation => Deployment ⚠️ #1 ~complete~';
+    const cleanedArrows = SentenceStreamingChunker.cleanForSpeech(arrowText);
+    assert.ok(!cleanedArrows.includes('->'), 'Must not contain right arrow');
+    assert.ok(!cleanedArrows.includes('=>'), 'Must not contain double arrow');
+    assert.ok(!cleanedArrows.includes('⚠️'), 'Must not contain emoji sign');
+    assert.ok(!cleanedArrows.includes('#'), 'Must not contain hash sign');
+    assert.ok(cleanedArrows.includes('Research to Implementation to Deployment'), 'Arrows converted to natural spoken transition');
+  });
+
   await closePool();
 });

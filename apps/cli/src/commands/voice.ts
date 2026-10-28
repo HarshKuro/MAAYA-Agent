@@ -14,6 +14,7 @@ import {
   LocalVoiceProvider,
   NativeAudioRecorder,
   calculateWavMetrics,
+  SentenceStreamingChunker,
   VoiceEvent,
 } from '@maaya/voice';
 import { colors, glyphs, drawBox, formatModeBadge, divider } from '../ui/theme.js';
@@ -297,7 +298,7 @@ async function runInteractiveVoiceLoop(
       if (trimmed.toLowerCase().startsWith('/mode ')) {
         const newMode = trimmed.slice(6).trim();
         const res = await adapter.handleUtterance(`Switch to ${newMode} mode`);
-        console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${res}`);
+        console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${SentenceStreamingChunker.cleanForSpeech(res)}`);
         await adapter.waitForPlayback();
         continue;
       }
@@ -349,7 +350,8 @@ async function runInteractiveVoiceLoop(
           if (!response || !response.trim()) {
             console.log(colors.yellow(`\n⚠️  No speech recognized from microphone. Please ensure your microphone is unmuted and speak clearly, or type your query.`));
           } else {
-            console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${response}`);
+            const cleanDisplay = SentenceStreamingChunker.cleanForSpeech(response);
+            console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${cleanDisplay}`);
             await adapter.waitForPlayback();
           }
         } catch (recErr: any) {
@@ -361,7 +363,8 @@ async function runInteractiveVoiceLoop(
       // Process typed utterance through voice adapter
       console.log(colors.dim(`\n[Thinking] ${renderVoiceWaveform(0.8, 14)}`));
       const response = await adapter.handleUtterance(trimmed);
-      console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${response}`);
+      const cleanDisplay = SentenceStreamingChunker.cleanForSpeech(response);
+      console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${cleanDisplay}`);
       await adapter.waitForPlayback();
     }
   } finally {
