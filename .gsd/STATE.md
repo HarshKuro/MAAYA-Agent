@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-27T12:50:00Z
+updated: 2026-10-29T01:35:00Z
 ---
 
 # Project State
@@ -13,7 +13,11 @@ updated: 2026-10-27T12:50:00Z
 
 ## Last Action
 
-- Phase 10 completed, empirically verified with 93 passing tests across smoke and Phases 1 through 10 (0 failures, 0 regressions), and ready for tagging `phase-10-complete`.
+- Phase 10 Voice Engine thoroughly integrated, empirically verified with 102 passing tests across smoke and Phases 1 through 10 (0 failures, 0 regressions), and live hardware audio tested:
+  - Fixed Sarvam Saaras v4 STT language code normalization (`en` normalized to `en-IN`, with support for all Indian language codes and auto-detect).
+  - Enhanced `NativeAudioRecorder` to configure 16kHz 16-bit PCM mono waveaudio capture on Windows for high-fidelity speech recognition.
+  - Added user feedback in `maaya voice` and `maaya ask` when microphone capture detects no speech or silence.
+  - Full hardware audio playback (`NativeAudioPlayer`) and microphone input (`NativeAudioRecorder`) verified live.
 - Created `@maaya/voice` package implementing high-performance, single-core voice operating companion:
   - `packages/voice/src/types.ts`: Audio format, STT/TTS contracts, `VoiceEvent`, `VoiceSessionStatus`, and `VoiceConfirmationPrompt`.
   - `packages/voice/src/registry.ts`: `VoiceRegistry` and `VoiceProviderRegistry` with config defaults and female-voice defaults.
@@ -71,9 +75,10 @@ None.
 
 ## Concerns
 
-None. PostgreSQL 16 + pgvector is healthy on port 5434. 93/93 tests pass cleanly.
+None. PostgreSQL 16 + pgvector is healthy on port 5434. 102/102 tests pass cleanly.
 
 ## Session Context
 
 - Phases 0 through 10 are fully complete, tested, and verified.
+- Voice input (microphone capture via 16kHz PCM) and voice output (Sarvam Bulbul TTS + Native SoundPlayer) fully operational.
 - Repository is ready for Phase 11 (Proactive Intelligence).

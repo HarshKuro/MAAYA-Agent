@@ -123,12 +123,12 @@ node apps/cli/dist/index.js doctor
 | Command | Description |
 |---|---|
 | `maaya today` | Prioritized daily command-center briefing (mode-aware) |
-| `maaya voice` | Interactive hands-free conversational voice command center with live waveform |
+| `maaya voice` | Interactive hands-free conversational voice command center (`r` to record voice, `s` to interrupt) |
 | `maaya voice -s <id>` | Resume active conversation in voice mode with bidirectional session state continuity |
 | `maaya voice --briefing` | Automatically generate and speak prioritized daily focus briefing |
 | `maaya voice -p <prov>` | Select speech engine (`sarvam`, `os`, `mock`, `groq-whisper`) |
 | `maaya chat` | Interactive real-time conversational agent with streaming & `/mode` switching |
-| `maaya ask "<query>"` | Single-shot query streaming with distinct insight blocks |
+| `maaya ask "<query>"` | Single-shot query streaming; add `-v` for spoken voice output, `-r` for mic recording |
 | `maaya status` | System status snapshot, active mode, and live operational counts |
 | `maaya doctor` | Comprehensive diagnostic preflight and actionable troubleshooting |
 
