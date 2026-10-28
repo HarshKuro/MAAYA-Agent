@@ -262,7 +262,7 @@ program
   .option('-p, --provider <provider>', 'Model provider: ollama | groq | openrouter | lmstudio | sarvam | mock')
   .option('-v, --voice', 'Speak response aloud using voice engine')
   .option('-r, --record [seconds]', 'Record voice question from microphone (default 5s)')
-  .option('--voice-provider <provider>', 'Voice provider: sarvam | os | mock')
+  .option('--voice-provider <provider>', 'Voice provider: local | sarvam | os | mock')
   .action(async (questionArg, options) => {
     try {
       configureProvider(options.provider);
