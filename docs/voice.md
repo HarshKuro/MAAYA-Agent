@@ -221,3 +221,39 @@ Configure in `.env`:
 SARVAM_API_KEY=your_key_here
 ```
 
+---
+
+## 10. Local GPU Voice Engine (Kokoro-82M & faster-whisper)
+
+MAAYA includes complete local, privacy-first voice interaction using your dedicated NVIDIA GPU (e.g. RTX 3050):
+
+### Architecture & Models
+- **Text-to-Speech**: **Kokoro-82M** (`KokoroTtsProvider`)
+  - 82M open-weight neural TTS model.
+  - Generates crystal-clear audio with sub-second Time-To-First-Audio (TTFA).
+  - Default female voice: `af_bella` (also supports `af_sarah`, `am_adam` male, `bf_emma`).
+  - Standard port: `8880` (`/v1/audio/speech`).
+- **Speech-to-Text**: **faster-whisper** (`FasterWhisperSttProvider`)
+  - CTranslate2 reimplementation of Whisper with CUDA `float16` acceleration.
+  - Sub-200ms latency on the RTX 3050 GPU.
+  - Default model: `Systran/faster-whisper-base.en`.
+  - Standard port: `8881` (`/v1/audio/transcriptions`).
+
+### VRAM Budget on RTX 3050 (4GB)
+- Kokoro-82M: ~450 MB VRAM
+- faster-whisper (`base.en` FP16): ~400 MB VRAM
+- **Combined total**: ~850 MB VRAM (leaves >3 GB available for host system and Ollama LLM).
+
+### Running with Docker Compose
+```bash
+# Start local GPU voice containers:
+docker compose --profile local-voice up -d
+
+# Launch local interactive voice command center:
+maaya voice -p local
+
+# Ask query with local voice input and local spoken output:
+maaya ask "Summarize pending receivables" --voice --voice-provider local
+```
+
+

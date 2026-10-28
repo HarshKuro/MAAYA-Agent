@@ -32,6 +32,52 @@ services:
     volumes:
       - maaya-ollama:/root/.ollama
 
+  # Local Voice Models (Kokoro-82M TTS & faster-whisper STT on RTX 3050 GPU)
+  # Start with: docker compose --profile local-voice up -d
+  kokoro-tts:
+    image: ghcr.io/remsky/kokoro-fastapi-gpu:latest
+    container_name: maaya-kokoro-tts
+    profiles: ["local-voice"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8880:8880"
+    environment:
+      - USE_GPU=true
+      - DEVICE_TYPE=cuda
+      - DOWNLOAD_MODEL=true
+    volumes:
+      - maaya-kokoro-voices:/app/voices
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  whisper-stt:
+    image: fedirz/faster-whisper-server:latest-cuda
+    container_name: maaya-whisper-stt
+    profiles: ["local-voice"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8881:8000"
+    volumes:
+      - maaya-whisper-models:/root/.cache/huggingface
+    environment:
+      - WHISPER__MODEL=Systran/faster-whisper-base.en
+      - WHISPER__INFERENCE_DEVICE=cuda
+      - WHISPER__COMPUTE_TYPE=float16
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
 volumes:
   maaya-pgdata:
   maaya-ollama:
+  maaya-kokoro-voices:
+  maaya-whisper-models:

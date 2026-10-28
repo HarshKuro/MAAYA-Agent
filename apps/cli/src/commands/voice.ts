@@ -11,6 +11,7 @@ import {
   NativeOsVoiceProvider,
   MockVoiceProvider,
   SarvamVoiceProvider,
+  LocalVoiceProvider,
   NativeAudioRecorder,
   VoiceEvent,
 } from '@maaya/voice';
@@ -42,7 +43,9 @@ export async function runVoiceCommand(
   deps: VoiceDependencies
 ): Promise<void> {
   const selectedMode: Mode = options.mode || 'work';
-  const providerName = options.provider || (process.env.SARVAM_API_KEY ? 'sarvam' : 'os');
+  const providerName = options.provider ||
+    process.env.VOICE_PROVIDER ||
+    (process.env.LOCAL_VOICE === 'true' ? 'local' : (process.env.SARVAM_API_KEY ? 'sarvam' : 'os'));
 
   // Resolve voice provider with fallback
   let provider = VoiceProviderRegistry.get(providerName);
@@ -51,6 +54,8 @@ export async function runVoiceCommand(
       provider = new MockVoiceProvider();
     } else if (providerName === 'sarvam') {
       provider = new SarvamVoiceProvider();
+    } else if (providerName === 'local' || providerName === 'kokoro' || providerName === 'whisper') {
+      provider = new LocalVoiceProvider();
     } else {
       provider = new NativeOsVoiceProvider();
     }

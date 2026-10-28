@@ -22,4 +22,8 @@ export * from './adapter.js';
 export * from './sarvam.js';
 export * from './player.js';
 export * from './recorder.js';
+export * from './kokoro.js';
+export * from './faster-whisper.js';
+export * from './local.js';
+
 

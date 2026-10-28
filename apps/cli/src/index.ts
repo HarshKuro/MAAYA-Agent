@@ -41,6 +41,9 @@ import {
   SarvamTtsProvider,
   NativeOsVoiceProvider,
   SentenceStreamingChunker,
+  KokoroTtsProvider,
+  FasterWhisperSttProvider,
+  LocalVoiceProvider,
 } from '@maaya/voice';
 import {
   colors,
@@ -274,6 +277,10 @@ program
 
     let question = questionArg;
 
+    const activeVoiceProvider = options.voiceProvider ||
+      process.env.VOICE_PROVIDER ||
+      (process.env.LOCAL_VOICE === 'true' ? 'local' : (process.env.SARVAM_API_KEY ? 'sarvam' : 'os'));
+
     if (options.record || (!question && process.stdin.isTTY)) {
       const durationSec = typeof options.record === 'string' ? parseInt(options.record, 10) : 5;
       console.log(colors.bold(colors.red(`\n🎙️  Recording question from microphone (${durationSec}s)... Speak now!`)));
@@ -284,8 +291,14 @@ program
           console.error(colors.yellow('No audio captured from microphone.'));
           process.exit(1);
         }
-        console.log(colors.cyan(`⏱️  Transcribing speech via Sarvam AI Saaras v4 STT...`));
-        const stt = new SarvamSttProvider();
+
+        const isLocalVoice = activeVoiceProvider === 'local' || activeVoiceProvider === 'whisper';
+        const sttEngineName = isLocalVoice ? 'faster-whisper (Local GPU)' : 'Sarvam AI Saaras v4';
+        console.log(colors.cyan(`⏱️  Transcribing speech via ${sttEngineName} STT...`));
+        const stt = isLocalVoice
+          ? new FasterWhisperSttProvider()
+          : (activeVoiceProvider === 'os' ? new NativeOsVoiceProvider().stt : new SarvamSttProvider());
+
         const sttRes = await stt.transcribe(audioBuf);
         if (!sttRes.text || !sttRes.text.trim()) {
           console.error(colors.yellow('No speech detected from microphone. Please try again or provide text.'));
@@ -313,10 +326,12 @@ program
       output.write('\n');
 
       if (options.voice) {
-        console.log(colors.dim(`\n🔊 Speaking response aloud...`));
-        const tts = options.voiceProvider === 'os'
-          ? new NativeOsVoiceProvider().tts
-          : new SarvamTtsProvider();
+        const isLocalTts = activeVoiceProvider === 'local' || activeVoiceProvider === 'kokoro';
+        const ttsEngineName = isLocalTts ? 'Kokoro-82M (Local GPU)' : (activeVoiceProvider === 'os' ? 'Native OS' : 'Sarvam Bulbul');
+        console.log(colors.dim(`\n🔊 Speaking response aloud via ${ttsEngineName}...`));
+        const tts = isLocalTts
+          ? new KokoroTtsProvider()
+          : (activeVoiceProvider === 'os' ? new NativeOsVoiceProvider().tts : new SarvamTtsProvider());
 
         const sentences = SentenceStreamingChunker.splitSentences(fullResponse);
         for (const sentence of sentences) {
@@ -490,7 +505,7 @@ program
   .description('Interactive hands-free conversational voice command center (Phase 10)')
   .option('-s, --session <id>', 'Resume an existing session for seamless continuity')
   .option('-m, --mode <mode>', 'Initial mode (work|personal|study)', 'work')
-  .option('-p, --provider <provider>', 'Voice provider (sarvam|os|mock)', process.env.SARVAM_API_KEY ? 'sarvam' : 'os')
+  .option('-p, --provider <provider>', 'Voice provider (local|sarvam|os|mock)', (process.env.LOCAL_VOICE === 'true' || process.env.VOICE_PROVIDER === 'local') ? 'local' : (process.env.SARVAM_API_KEY ? 'sarvam' : 'os'))
   .option('--briefing', 'Trigger audio daily briefing immediately upon start')
   .action(async (opts) => {
     try {

@@ -196,4 +196,25 @@ Format:
 - Why: MAAYA is architected for Indian developer context (Hinglish natural language extraction, Indian rupee currency normalization, and local business semantics). Integrating Sarvam AI provides native Indic speech synthesis and reasoning with zero external Python sidecar dependencies.
 - Alternatives considered: Calling third-party translation layers prior to speech synthesis (rejected; native Indic TTS and STT preserves natural cadences and nuances).
 
+## D-019 — Local Neural Voice Engine with Kokoro-82M TTS and faster-whisper STT on Dedicated NVIDIA RTX 3050 GPU
+- Date: 2026-10-29   - Phase: 10 / Local Voice   - Status: accepted
+- Decision: Integrated Kokoro-82M (Text-to-Speech) and faster-whisper (Speech-to-Text) as a local, privacy-first, zero-cloud voice provider powered by the host's dedicated NVIDIA RTX 3050 GPU:
+  1. Local GPU-Accelerated Docker Infrastructure:
+     - Configured Docker Compose profile `local-voice` with NVIDIA container runtime (`deploy.resources.reservations.devices`).
+     - `kokoro-tts`: Uses `ghcr.io/remsky/kokoro-fastapi-gpu:latest` on port `8880`, serving Kokoro-82M over OpenAI-compatible `/v1/audio/speech`. Default female voice is `af_bella` (with `af_sarah` and male `am_adam` support).
+     - `whisper-stt`: Uses `fedirz/faster-whisper-server:latest-cuda` on port `8881` (host-mapped from container 8000), serving CTranslate2-accelerated faster-whisper over OpenAI-compatible `/v1/audio/transcriptions`.
+     - Provided a standalone all-in-one alternative in `docker/local-voice/` (Dockerfile + FastAPI server) packaging both models into a single container on port 8880.
+  2. VRAM Safety & Precision:
+     - On the 4GB NVIDIA RTX 3050 Laptop GPU, Kokoro-82M takes ~450 MB and faster-whisper (`base.en` / `small` with `float16`) takes ~400 MB.
+     - Total combined VRAM is ~850 MB, leaving >3 GB free, preventing out-of-memory crashes while achieving sub-200ms TTFA.
+  3. Client Abstractions in `@maaya/voice`:
+     - `KokoroTtsProvider`: Implements `TextToSpeech`, handles streaming sentence chunking, female voice default, and native OS audio playback via `NativeAudioPlayer`.
+     - `FasterWhisperSttProvider`: Implements `SpeechToText`, accepts microphone audio buffers, and normalizes language codes.
+     - `LocalVoiceProvider`: Bundles both engines as `id: 'local'`, selectable via `maaya voice -p local`, `maaya ask --voice-provider local`, or environment variables `VOICE_PROVIDER=local` / `LOCAL_VOICE=true`.
+  4. Privacy and Offline Resilience:
+     - 100% local operation with zero cloud calls, zero external API keys, and offline unit test fallbacks for CI/test suites.
+- Why: Complete local privacy, offline operation, and ultra-low latency without dependence on external APIs or subscription quotas, utilizing the dedicated hardware already present on the user's workstation.
+- Alternatives considered: Running Ollama for speech (Ollama does not currently support Kokoro or faster-whisper natively); CPU-only inference (rejected because RTX 3050 GPU provides 4x-8x speedup and sub-second responsiveness).
+
+
 

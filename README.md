@@ -79,7 +79,25 @@ Hands-free, low-latency conversational voice engine sharing the exact same Core 
 * **Interruption-Aware Playback**: Stops speaking immediately when the user speaks, preserving cut-off sentence context for conversational corrections.
 * **Spoken Mode Switching & Quick Capture**: `"switch to study mode"` with verbal confirmation; `"Maaya, note that..."` routes directly into the Phase 8 inbox repository.
 * **Voice Security Hard Floor**: Destructive actions (`EXECUTE`, `DELETE`, etc.) strictly require verbal approval; voice confidence is never authorization.
-* **Cross-Platform Providers**: Native OS speech engines (female-default) with Groq Whisper STT and Cloud TTS drivers.
+* **Cross-Platform Providers**: Native OS speech engines (female-default), Sarvam AI (Saaras v4 & Bulbul v4-flash), and local GPU models (Kokoro-82M TTS & faster-whisper STT).
+* **Local GPU Acceleration**: Runs Kokoro-82M TTS and faster-whisper STT locally via Docker on dedicated NVIDIA RTX GPUs with zero external API calls.
+
+---
+
+## Local GPU Voice Engine (Kokoro-82M & faster-whisper)
+
+Run high-quality voice interactions 100% locally with zero cloud dependencies on your dedicated NVIDIA GPU (RTX 3050):
+
+```bash
+# 1. Start local voice models in Docker (Kokoro TTS on port 8880, faster-whisper STT on port 8881)
+docker compose --profile local-voice up -d
+
+# 2. Run interactive voice companion locally
+maaya voice -p local
+
+# 3. Ask a single query with local voice input and local spoken output
+maaya ask "What are my priorities today?" --voice --voice-provider local
+```
 
 ---
 
