@@ -261,9 +261,9 @@ program
   .option('-m, --mode <mode>', 'Session mode: work | personal | study')
   .option('-p, --provider <provider>', 'Model provider: ollama | groq | openrouter | lmstudio | sarvam | mock')
   .option('-v, --voice', 'Speak response aloud using voice engine')
-  .option('-r, --record [seconds]', 'Record voice question from microphone (default 5s)')
+  .option('-r, --record [seconds]', 'Record voice question from microphone (default 10s)')
   .option('-d, --device <device>', 'Audio recording microphone device name')
-  .option('--voice-provider <provider>', 'Voice provider: local | sarvam | os | mock')
+  .option('--voice-provider <provider>', 'Voice provider: local | cloud | sarvam | os | mock')
   .action(async (questionArg, options) => {
     try {
       configureProvider(options.provider);
@@ -278,12 +278,14 @@ program
 
     let question = questionArg;
 
-    const activeVoiceProvider = options.voiceProvider ||
+    let rawVp = options.voiceProvider ||
       process.env.VOICE_PROVIDER ||
       (process.env.LOCAL_VOICE === 'true' ? 'local' : (process.env.SARVAM_API_KEY ? 'sarvam' : 'os'));
+    if (rawVp.toLowerCase() === 'cloud') rawVp = 'sarvam';
+    const activeVoiceProvider = rawVp;
 
     if (options.record || (!question && process.stdin.isTTY)) {
-      const durationSec = typeof options.record === 'string' ? parseInt(options.record, 10) : 5;
+      const durationSec = typeof options.record === 'string' ? parseInt(options.record, 10) : 10;
       const recorder = new NativeAudioRecorder(options.device);
       const activeMic = recorder.getActiveDevice() || 'Default Microphone';
       console.log(colors.bold(colors.red(`\n🎙️  Recording question from "${activeMic}" (${durationSec}s)... Speak now!`)));
@@ -512,23 +514,27 @@ program
 // Future Phase Stubs (Phase 10, 12, 14)
 // ==========================================
 program
-  .command('voice')
-  .description('Interactive hands-free conversational voice command center (Phase 10)')
+  .command('voice [provider]')
+  .description('Interactive hands-free conversational voice command center: local (GPU) or cloud (Sarvam)')
   .option('-s, --session <id>', 'Resume an existing session for seamless continuity')
   .option('-m, --mode <mode>', 'Initial mode (work|personal|study)', 'work')
-  .option('-p, --provider <provider>', 'Voice provider (local|sarvam|os|mock)', (process.env.LOCAL_VOICE === 'true' || process.env.VOICE_PROVIDER === 'local') ? 'local' : (process.env.SARVAM_API_KEY ? 'sarvam' : 'os'))
+  .option('-p, --provider <provider>', 'Voice provider (local|cloud|sarvam|os|mock)')
+  .option('-t, --time <seconds>', 'Default voice recording duration in seconds (default 10)', '10')
   .option('-d, --device <device>', 'Audio recording microphone device name or index')
   .option('--briefing', 'Trigger audio daily briefing immediately upon start')
-  .action(async (opts) => {
+  .action(async (providerArg, opts) => {
     try {
       const businessService = new BusinessContextService(getPool());
+      const selectedProvider = providerArg || opts.provider;
+      const recTime = opts.time ? parseInt(opts.time, 10) : 10;
       await runVoiceCommand(
         {
           session: opts.session,
           mode: opts.mode as Mode,
-          provider: opts.provider,
+          provider: selectedProvider,
           device: opts.device,
           briefing: opts.briefing,
+          time: recTime,
         },
         {
           core,

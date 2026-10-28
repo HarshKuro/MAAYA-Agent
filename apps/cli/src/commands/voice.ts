@@ -32,6 +32,7 @@ export interface VoiceCommandOptions {
   textFallback?: boolean;
   briefing?: boolean;
   device?: string;
+  time?: number | string;
 }
 
 export interface VoiceDependencies {
@@ -45,9 +46,20 @@ export async function runVoiceCommand(
   deps: VoiceDependencies
 ): Promise<void> {
   const selectedMode: Mode = options.mode || 'work';
-  const providerName = options.provider ||
+  let providerName = options.provider ||
     process.env.VOICE_PROVIDER ||
     (process.env.LOCAL_VOICE === 'true' ? 'local' : (process.env.SARVAM_API_KEY ? 'sarvam' : 'os'));
+
+  providerName = providerName.trim().toLowerCase();
+  if (providerName === 'cloud') {
+    providerName = 'sarvam';
+  } else if (providerName === 'gpu' || providerName === 'kokoro' || providerName === 'whisper') {
+    providerName = 'local';
+  }
+
+  const defaultDuration = options.time
+    ? (typeof options.time === 'string' ? parseInt(options.time, 10) : options.time) || 10
+    : 10;
 
   // Resolve voice provider with fallback
   let provider = VoiceProviderRegistry.get(providerName);
@@ -99,7 +111,8 @@ export async function runVoiceCommand(
     adapter.getMode(),
     provider.name,
     sessionSummary.messageCount,
-    activeMic
+    activeMic,
+    defaultDuration
   );
 
   // Wire event logging
@@ -116,7 +129,7 @@ export async function runVoiceCommand(
 
   // If running in text fallback / interactive terminal input mode
   if (options.textFallback !== false) {
-    await runInteractiveVoiceLoop(adapter, recorder);
+    await runInteractiveVoiceLoop(adapter, recorder, defaultDuration);
   }
 }
 
@@ -125,7 +138,8 @@ function printVoiceWelcomeBanner(
   mode: Mode,
   providerName: string,
   historyCount: number,
-  activeMic: string
+  activeMic: string,
+  defaultDuration: number
 ): void {
   const lines = [
     `${glyphs.sparkle} ${colors.bold(colors.magenta('MAAYA VOICE COMMAND CENTER'))} (Phase 10)`,
@@ -134,10 +148,12 @@ function printVoiceWelcomeBanner(
     `  ${glyphs.bullet} ${colors.bold('Mode:')}       ${formatModeBadge(mode)}`,
     `  ${glyphs.bullet} ${colors.bold('Engine:')}     ${colors.yellow(providerName)} (Female Voice Default)`,
     `  ${glyphs.bullet} ${colors.bold('Microphone:')} ${colors.green(activeMic)}`,
+    `  ${glyphs.bullet} ${colors.bold('Record Time:')}${colors.cyan(` ${defaultDuration}s (default)`)}`,
     `  ${glyphs.bullet} ${colors.bold('Security:')}   Hard confirmation gate enforced for destructive actions`,
     '',
     colors.white('Voice & Conversational Controls:'),
-    `  ${glyphs.arrow} Voice Input:    ${colors.muted('Type "r" (or "r 5") to record from microphone')}`,
+    `  ${glyphs.arrow} Voice Input:    ${colors.muted(`Type "r" (records ${defaultDuration}s) or "r <sec>"`)}`,
+    `  ${glyphs.arrow} Set Record Time:${colors.muted('Type "/voice time <sec>" to change duration')}`,
     `  ${glyphs.arrow} Voice Output:   ${colors.muted('Spoken aloud via TTS through system speakers')}`,
     `  ${glyphs.arrow} Microphones:    ${colors.muted('Type "/devices" or "/device <name>" to switch mic')}`,
     `  ${glyphs.arrow} Spoken Mode:    ${colors.muted('"Switch to study mode"')}`,
@@ -147,7 +163,7 @@ function printVoiceWelcomeBanner(
     `  ${glyphs.arrow} Exit:           ${colors.muted('Type "exit" to return to terminal')}`,
   ];
 
-  console.log('\n' + drawBox(lines, { width: 64, borderColor: colors.magenta }) + '\n');
+  console.log('\n' + drawBox(lines, { width: 66, borderColor: colors.magenta }) + '\n');
 }
 
 function handleVoiceEventLog(event: VoiceEvent): void {
@@ -185,8 +201,10 @@ function handleVoiceEventLog(event: VoiceEvent): void {
 
 async function runInteractiveVoiceLoop(
   adapter: VoiceSessionAdapter,
-  recorder: NativeAudioRecorder
+  recorder: NativeAudioRecorder,
+  initialDuration: number = 10
 ): Promise<void> {
+  let defaultDuration = initialDuration;
   const readline = await import('node:readline/promises');
   const rl = readline.createInterface({
     input: process.stdin,
@@ -202,7 +220,7 @@ async function runInteractiveVoiceLoop(
         status: adapter.getPlayback().getIsPlaying() ? 'speaking' : 'idle',
         providerName: 'VoiceEngine',
       });
-      const answer = await rl.question(`\n${statusBar}\n${colors.bold('🎤 Voice/Text [r to speak, or type query] > ')}`);
+      const answer = await rl.question(`\n${statusBar}\n${colors.bold(`🎤 Voice/Text [r to speak (${defaultDuration}s), or type query] > `)}`);
       const trimmed = answer.trim();
 
       if (!trimmed) {
@@ -284,10 +302,28 @@ async function runInteractiveVoiceLoop(
         continue;
       }
 
+      // Configure default recording time: /voice time <sec>, /time <sec>, or /duration <sec>
+      const timeMatch = trimmed.match(/^(?:\/voice\s+time|\/time|\/duration)(?:\s+(\d+))?$/i);
+      if (timeMatch) {
+        if (timeMatch[1]) {
+          const parsed = parseInt(timeMatch[1], 10);
+          if (parsed >= 1 && parsed <= 120) {
+            defaultDuration = parsed;
+            console.log(colors.green(`\n${glyphs.check} Default recording duration set to ${colors.bold(`${defaultDuration} seconds`)}.\n`));
+          } else {
+            console.log(colors.yellow(`\n⚠️  Please specify a duration between 1 and 120 seconds (e.g. "/voice time 10").\n`));
+          }
+        } else {
+          console.log(colors.cyan(`\n⏱️  Current default recording duration: ${colors.bold(`${defaultDuration} seconds`)}.`));
+          console.log(colors.dim(`   Type "/voice time <seconds>" to change (e.g. "/voice time 15").\n`));
+        }
+        continue;
+      }
+
       // Voice recording command: 'r', 'rec', 'record', or with seconds like 'r 7'
       const recMatch = trimmed.match(/^(?:r|rec|record)(?:\s+(\d+))?$/i);
       if (recMatch) {
-        const durationSec = recMatch[1] ? parseInt(recMatch[1], 10) : 5;
+        const durationSec = recMatch[1] ? parseInt(recMatch[1], 10) : defaultDuration;
         const currentMic = recorder.getActiveDevice() || 'Default Microphone';
         console.log(colors.bold(colors.red(`\n🎙️  [RECORDING] Microphone: "${currentMic}" active for ${durationSec} seconds... Speak now!`)));
         try {

@@ -78,7 +78,8 @@ export function renderVoiceStatusBar(options: VoiceStatusBarOptions): string {
 export function renderVoiceKeyboardControls(): string {
   return [
     colors.dim('Voice Controls:'),
-    `  ${colors.bold('r [sec]')}  Record from microphone (e.g. "r" or "r 5")`,
+    `  ${colors.bold('r [sec]')}  Record from microphone (e.g. "r" or "r 10")`,
+    `  ${colors.bold('/voice time <sec>')} Set recording time`,
     `  ${colors.bold('text')}     Type any question or command`,
     `  ${colors.bold('s')}        Stop audio playback`,
     `  ${colors.bold('/brief')}   Spoken daily briefing`,

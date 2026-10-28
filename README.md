@@ -144,17 +144,18 @@ node apps/cli/dist/index.js doctor
 | Command | Description |
 |---|---|
 | `maaya today` | Prioritized daily command-center briefing (mode-aware) |
-| `maaya voice` | Interactive hands-free conversational voice command center (`r` to record, `s` to interrupt, `/devices` to list mics) |
+| `maaya voice` | Interactive hands-free voice command center (auto-detects local GPU or cloud) |
+| `maaya voice local` | 100% Local voice command center (Kokoro-82M TTS + faster-whisper STT on RTX 3050 GPU) |
+| `maaya voice cloud` | Cloud voice command center using Sarvam AI (Saaras v4 STT + Bulbul v4-flash TTS) |
+| `maaya voice -t <sec>` | Set default voice recording duration (e.g. `maaya voice -t 15`) |
 | `maaya voice -s <id>` | Resume active conversation in voice mode with bidirectional session state continuity |
 | `maaya voice --briefing` | Automatically generate and speak prioritized daily focus briefing |
-| `maaya voice -p <prov>` | Select speech engine (`sarvam`, `local`, `os`, `mock`) |
-| `maaya voice -d <name>` | Select audio recording input device (e.g. `Buds`, `Array`) |
 | `maaya chat` | Interactive real-time conversational agent with streaming & `/mode` switching |
-| `maaya ask "<query>"` | Single-shot query streaming; add `-v` / `--voice` for spoken voice output, `-r` for mic recording |
+| `maaya ask "<query>"` | Single-shot query streaming; add `-v` for spoken voice output |
 | `maaya ask "<query>" -v` | Ask query and speak response aloud via configured TTS engine |
-| `maaya ask -r 5 -v` | Record 5 seconds from microphone and speak response aloud |
+| `maaya ask -r -v` | Record 10 seconds from microphone, transcribe, and speak response aloud |
+| `maaya ask -r 15 -v` | Record custom duration (15s) from microphone and speak response aloud |
 | `maaya ask --provider sarvam "<question>"` | Query Sarvam-105b directly with operational context |
-| `maaya voice` | Interactive voice command center with live mic recording & spoken output |
 | `maaya status` | System status snapshot, active mode, and live operational counts |
 | `maaya doctor` | Comprehensive diagnostic preflight and actionable troubleshooting |
 
