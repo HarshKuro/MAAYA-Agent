@@ -13,6 +13,7 @@ import {
   SarvamVoiceProvider,
   LocalVoiceProvider,
   NativeAudioRecorder,
+  calculateWavMetrics,
   VoiceEvent,
 } from '@maaya/voice';
 import { colors, glyphs, drawBox, formatModeBadge, divider } from '../ui/theme.js';
@@ -30,6 +31,7 @@ export interface VoiceCommandOptions {
   provider?: string;
   textFallback?: boolean;
   briefing?: boolean;
+  device?: string;
 }
 
 export interface VoiceDependencies {
@@ -61,7 +63,6 @@ export async function runVoiceCommand(
     }
   }
 
-
   // Create voice adapter wired to Core
   const adapter = new VoiceSessionAdapter({
     core: deps.core,
@@ -87,10 +88,19 @@ export async function runVoiceCommand(
       : undefined,
   });
 
+  const recorder = new NativeAudioRecorder(options.device);
+  const activeMic = recorder.getActiveDevice() || 'Default System Microphone';
+
   const continuity = new SessionContinuityManager(deps.core);
   const sessionSummary = continuity.extractSummary(adapter.getSession());
 
-  printVoiceWelcomeBanner(adapter.getSessionId(), adapter.getMode(), provider.name, sessionSummary.messageCount);
+  printVoiceWelcomeBanner(
+    adapter.getSessionId(),
+    adapter.getMode(),
+    provider.name,
+    sessionSummary.messageCount,
+    activeMic
+  );
 
   // Wire event logging
   adapter.onVoiceEvent((event: VoiceEvent) => {
@@ -106,7 +116,7 @@ export async function runVoiceCommand(
 
   // If running in text fallback / interactive terminal input mode
   if (options.textFallback !== false) {
-    await runInteractiveVoiceLoop(adapter);
+    await runInteractiveVoiceLoop(adapter, recorder);
   }
 }
 
@@ -114,19 +124,22 @@ function printVoiceWelcomeBanner(
   sessionId: string,
   mode: Mode,
   providerName: string,
-  historyCount: number
+  historyCount: number,
+  activeMic: string
 ): void {
   const lines = [
     `${glyphs.sparkle} ${colors.bold(colors.magenta('MAAYA VOICE COMMAND CENTER'))} (Phase 10)`,
     divider(56),
-    `  ${glyphs.bullet} ${colors.bold('Session:')}  ${colors.cyan(sessionId)} (${historyCount} prior turns)`,
-    `  ${glyphs.bullet} ${colors.bold('Mode:')}     ${formatModeBadge(mode)}`,
-    `  ${glyphs.bullet} ${colors.bold('Engine:')}   ${colors.yellow(providerName)} (Female Voice Default)`,
-    `  ${glyphs.bullet} ${colors.bold('Security:')} Hard confirmation gate enforced for destructive actions`,
+    `  ${glyphs.bullet} ${colors.bold('Session:')}    ${colors.cyan(sessionId)} (${historyCount} prior turns)`,
+    `  ${glyphs.bullet} ${colors.bold('Mode:')}       ${formatModeBadge(mode)}`,
+    `  ${glyphs.bullet} ${colors.bold('Engine:')}     ${colors.yellow(providerName)} (Female Voice Default)`,
+    `  ${glyphs.bullet} ${colors.bold('Microphone:')} ${colors.green(activeMic)}`,
+    `  ${glyphs.bullet} ${colors.bold('Security:')}   Hard confirmation gate enforced for destructive actions`,
     '',
     colors.white('Voice & Conversational Controls:'),
     `  ${glyphs.arrow} Voice Input:    ${colors.muted('Type "r" (or "r 5") to record from microphone')}`,
-    `  ${glyphs.arrow} Voice Output:   ${colors.muted('Spoken aloud via Sarvam Bulbul TTS through speakers')}`,
+    `  ${glyphs.arrow} Voice Output:   ${colors.muted('Spoken aloud via TTS through system speakers')}`,
+    `  ${glyphs.arrow} Microphones:    ${colors.muted('Type "/devices" or "/device <name>" to switch mic')}`,
     `  ${glyphs.arrow} Spoken Mode:    ${colors.muted('"Switch to study mode"')}`,
     `  ${glyphs.arrow} Voice Capture:  ${colors.muted('"Maaya, note that client requested revision"')}`,
     `  ${glyphs.arrow} Spoken Briefing:${colors.muted('"What should I focus on today?" (or /brief)')}`,
@@ -170,14 +183,15 @@ function handleVoiceEventLog(event: VoiceEvent): void {
   }
 }
 
-async function runInteractiveVoiceLoop(adapter: VoiceSessionAdapter): Promise<void> {
+async function runInteractiveVoiceLoop(
+  adapter: VoiceSessionAdapter,
+  recorder: NativeAudioRecorder
+): Promise<void> {
   const readline = await import('node:readline/promises');
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
   });
-
-  const recorder = new NativeAudioRecorder();
 
   console.log(colors.dim(`\n${renderVoiceKeyboardControls()}`));
 
@@ -215,6 +229,45 @@ async function runInteractiveVoiceLoop(adapter: VoiceSessionAdapter): Promise<vo
         continue;
       }
 
+      if (trimmed.toLowerCase() === '/devices') {
+        const devices = recorder.listDevices();
+        const active = recorder.getActiveDevice();
+        if (devices.length === 0) {
+          console.log(colors.yellow('\nNo audio devices detected via DirectShow / FFmpeg. Using default microphone.'));
+        } else {
+          console.log(colors.bold(colors.cyan('\n🎙️  Available Audio Input Devices:')));
+          devices.forEach((dev, idx) => {
+            const isActive = dev === active;
+            const bullet = isActive ? colors.green('●') : colors.dim('○');
+            const label = isActive ? colors.bold(colors.green(`${dev} (Active)`)) : dev;
+            console.log(`  ${bullet} [${idx + 1}] ${label}`);
+          });
+          console.log(colors.dim('\nType "/device <number or name>" to switch active microphone.\n'));
+        }
+        continue;
+      }
+
+      if (trimmed.toLowerCase().startsWith('/device ')) {
+        const query = trimmed.slice(8).trim();
+        const devices = recorder.listDevices();
+        const idx = parseInt(query, 10);
+        let chosen: string | undefined;
+
+        if (!isNaN(idx) && idx >= 1 && idx <= devices.length) {
+          chosen = devices[idx - 1];
+        } else {
+          chosen = devices.find((d) => d.toLowerCase().includes(query.toLowerCase()));
+        }
+
+        if (chosen) {
+          recorder.setDevice(chosen);
+          console.log(colors.green(`\n${glyphs.check} Switched active microphone to: "${chosen}"\n`));
+        } else {
+          console.log(colors.yellow(`\n⚠️  Could not find audio device matching "${query}". Type "/devices" to view available inputs.\n`));
+        }
+        continue;
+      }
+
       if (trimmed.toLowerCase().startsWith('/mode ')) {
         const newMode = trimmed.slice(6).trim();
         const res = await adapter.handleUtterance(`Switch to ${newMode} mode`);
@@ -227,13 +280,23 @@ async function runInteractiveVoiceLoop(adapter: VoiceSessionAdapter): Promise<vo
       const recMatch = trimmed.match(/^(?:r|rec|record)(?:\s+(\d+))?$/i);
       if (recMatch) {
         const durationSec = recMatch[1] ? parseInt(recMatch[1], 10) : 5;
-        console.log(colors.bold(colors.red(`\n🎙️  [RECORDING] Microphone active for ${durationSec} seconds... Speak now!`)));
+        const currentMic = recorder.getActiveDevice() || 'Default Microphone';
+        console.log(colors.bold(colors.red(`\n🎙️  [RECORDING] Microphone: "${currentMic}" active for ${durationSec} seconds... Speak now!`)));
         try {
           const wavBuffer = await recorder.recordDuration(durationSec);
           if (!wavBuffer || wavBuffer.length === 0) {
             console.log(colors.yellow('\n⚠️  No audio captured from microphone. Please try again.'));
             continue;
           }
+
+          const metrics = calculateWavMetrics(wavBuffer);
+          if (metrics.isSilent) {
+            console.log(colors.yellow(`\n⚠️  [Silence Detected] Microphone input level is near zero (Peak: ${metrics.peakPercent.toFixed(1)}%, RMS: ${metrics.rms.toFixed(1)}).`));
+            console.log(colors.dim(`    Please check if your microphone is unmuted, or type "/devices" to select another audio device.`));
+          } else {
+            console.log(colors.dim(`    [Audio Signal Level: ${metrics.peakPercent.toFixed(0)}% Peak, RMS ${metrics.rms.toFixed(0)}]`));
+          }
+
           console.log(colors.cyan(`⏱️  [RECORDING COMPLETE] Transcribing speech...`));
           const response = await adapter.processAudio(wavBuffer);
           if (!response || !response.trim()) {

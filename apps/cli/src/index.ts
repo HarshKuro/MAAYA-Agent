@@ -37,6 +37,7 @@ import {
 import { ObsidianSyncManager, ObsidianExporter } from '@maaya/obsidian';
 import {
   NativeAudioRecorder,
+  calculateWavMetrics,
   SarvamSttProvider,
   SarvamTtsProvider,
   NativeOsVoiceProvider,
@@ -262,6 +263,7 @@ program
   .option('-p, --provider <provider>', 'Model provider: ollama | groq | openrouter | lmstudio | sarvam | mock')
   .option('-v, --voice', 'Speak response aloud using voice engine')
   .option('-r, --record [seconds]', 'Record voice question from microphone (default 5s)')
+  .option('-d, --device <device>', 'Audio recording microphone device name')
   .option('--voice-provider <provider>', 'Voice provider: local | sarvam | os | mock')
   .action(async (questionArg, options) => {
     try {
@@ -283,13 +285,21 @@ program
 
     if (options.record || (!question && process.stdin.isTTY)) {
       const durationSec = typeof options.record === 'string' ? parseInt(options.record, 10) : 5;
-      console.log(colors.bold(colors.red(`\n🎙️  Recording question from microphone (${durationSec}s)... Speak now!`)));
+      const recorder = new NativeAudioRecorder(options.device);
+      const activeMic = recorder.getActiveDevice() || 'Default Microphone';
+      console.log(colors.bold(colors.red(`\n🎙️  Recording question from "${activeMic}" (${durationSec}s)... Speak now!`)));
       try {
-        const recorder = new NativeAudioRecorder();
         const audioBuf = await recorder.recordDuration(durationSec);
         if (!audioBuf || audioBuf.length === 0) {
           console.error(colors.yellow('No audio captured from microphone.'));
           process.exit(1);
+        }
+
+        const metrics = calculateWavMetrics(audioBuf);
+        if (metrics.isSilent) {
+          console.log(colors.yellow(`\n⚠️  [Silence Detected] Microphone input level was near zero (Peak: ${metrics.peakPercent.toFixed(1)}%, RMS: ${metrics.rms.toFixed(1)}).`));
+        } else {
+          console.log(colors.dim(`    [Audio Signal Level: ${metrics.peakPercent.toFixed(0)}% Peak, RMS ${metrics.rms.toFixed(0)}]`));
         }
 
         const isLocalVoice = activeVoiceProvider === 'local' || activeVoiceProvider === 'whisper';
@@ -337,6 +347,8 @@ program
         for (const sentence of sentences) {
           await tts.speak(sentence, { gender: 'female' });
         }
+      } else {
+        console.log(colors.dim(`\n💡 Tip: Add "-v" or "--voice" to hear MAAYA speak the reply aloud, or run "maaya voice" for an interactive voice session.`));
       }
     } catch (err: any) {
       console.error(formatActionableError(err));
@@ -506,6 +518,7 @@ program
   .option('-s, --session <id>', 'Resume an existing session for seamless continuity')
   .option('-m, --mode <mode>', 'Initial mode (work|personal|study)', 'work')
   .option('-p, --provider <provider>', 'Voice provider (local|sarvam|os|mock)', (process.env.LOCAL_VOICE === 'true' || process.env.VOICE_PROVIDER === 'local') ? 'local' : (process.env.SARVAM_API_KEY ? 'sarvam' : 'os'))
+  .option('-d, --device <device>', 'Audio recording microphone device name or index')
   .option('--briefing', 'Trigger audio daily briefing immediately upon start')
   .action(async (opts) => {
     try {
@@ -515,6 +528,7 @@ program
           session: opts.session,
           mode: opts.mode as Mode,
           provider: opts.provider,
+          device: opts.device,
           briefing: opts.briefing,
         },
         {
