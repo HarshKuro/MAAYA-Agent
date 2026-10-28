@@ -44,6 +44,23 @@ export class SarvamSttProvider implements SpeechToText {
     this.defaultLanguageCode = config.defaultLanguageCode || 'hi-IN';
   }
 
+  private normalizeLanguageCode(lang?: string): string | undefined {
+    if (!lang || lang === 'unknown') return undefined; // omit for auto-detect
+    const lower = lang.toLowerCase();
+    if (lower === 'en' || lower === 'en-us' || lower === 'en-in') return 'en-IN';
+    if (lower === 'hi' || lower === 'hi-in') return 'hi-IN';
+    if (lower === 'bn' || lower === 'bn-in') return 'bn-IN';
+    if (lower === 'ta' || lower === 'ta-in') return 'ta-IN';
+    if (lower === 'te' || lower === 'te-in') return 'te-IN';
+    if (lower === 'mr' || lower === 'mr-in') return 'mr-IN';
+    if (lower === 'gu' || lower === 'gu-in') return 'gu-IN';
+    if (lower === 'pa' || lower === 'pa-in') return 'pa-IN';
+    if (lower === 'kn' || lower === 'kn-in') return 'kn-IN';
+    if (lower === 'ml' || lower === 'ml-in') return 'ml-IN';
+    if (lower.includes('-')) return lang;
+    return undefined;
+  }
+
   public async transcribe(
     audio: Buffer | Uint8Array | AsyncIterable<Uint8Array>,
     options?: SttOptions
@@ -85,8 +102,10 @@ export class SarvamSttProvider implements SpeechToText {
       formData.append('file', blob, 'audio.wav');
       formData.append('model', this.model);
       formData.append('mode', this.mode);
-      if (options?.language) {
-        formData.append('language_code', options.language);
+
+      const normalizedLang = this.normalizeLanguageCode(options?.language || this.defaultLanguageCode);
+      if (normalizedLang) {
+        formData.append('language_code', normalizedLang);
       }
 
       const res = await fetch('https://api.sarvam.ai/speech-to-text', {
@@ -111,7 +130,10 @@ export class SarvamSttProvider implements SpeechToText {
         durationMs,
         language: data.language_code || options?.language || this.defaultLanguageCode,
       };
-    } catch {
+    } catch (err: any) {
+      if (process.env.DEBUG_VOICE || process.env.NODE_ENV !== 'production') {
+        console.error('[Sarvam STT Error]:', err?.message || err);
+      }
       return {
         text: '',
         confidence: 0,

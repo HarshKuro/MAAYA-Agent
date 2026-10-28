@@ -140,6 +140,8 @@ function handleVoiceEventLog(event: VoiceEvent): void {
     case 'transcription_final':
       if (event.payload?.transcript) {
         console.log(colors.bold(colors.cyan(`\n🗣️  Recognized speech: "${event.payload.transcript}"`)));
+      } else {
+        console.log(colors.yellow(`\n${glyphs.warning}  [No speech detected in audio recording]`));
       }
       break;
     case 'mode_switched':
@@ -229,8 +231,12 @@ async function runInteractiveVoiceLoop(adapter: VoiceSessionAdapter): Promise<vo
           }
           console.log(colors.cyan(`⏱️  [RECORDING COMPLETE] Transcribing speech...`));
           const response = await adapter.processAudio(wavBuffer);
-          console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${response}`);
-          await adapter.waitForPlayback();
+          if (!response || !response.trim()) {
+            console.log(colors.yellow(`\n⚠️  No speech recognized from microphone. Please ensure your microphone is unmuted and speak clearly, or type your query.`));
+          } else {
+            console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${response}`);
+            await adapter.waitForPlayback();
+          }
         } catch (recErr: any) {
           console.error(colors.red(`\n❌ Microphone recording error: ${recErr.message}`));
         }

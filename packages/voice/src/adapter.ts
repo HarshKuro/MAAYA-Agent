@@ -245,7 +245,7 @@ export class VoiceSessionAdapter extends EventEmitter {
     this.emitVoiceEvent('transcription_partial', { bufferSize: audioBuffer.length });
 
     const sttResult = await this.provider.stt.transcribe(audioBuffer, {
-      language: 'en',
+      language: 'en-IN',
     });
 
     const transcript = sttResult.text.trim();

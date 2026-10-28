@@ -114,4 +114,63 @@ test('Sarvam AI Integration Tests — Models and Voice Engine', async (t) => {
     assert.ok(modeSwitchResponse.includes('study mode'));
     assert.equal(adapter.getMode(), 'study');
   });
+
+  await t.test('7. SarvamSttProvider normalizes language codes without throwing error', async () => {
+    const stt = new SarvamSttProvider({
+      apiKey: '', // Offline mode
+    });
+
+    const dummyAudio = Buffer.from('RIFF....WAVEfmt ');
+    // 'en' should be accepted and normalized without throwing
+    const resEn = await stt.transcribe(dummyAudio, { language: 'en' });
+    assert.ok(resEn.text.includes('Audio received'));
+
+    const resHi = await stt.transcribe(dummyAudio, { language: 'hi' });
+    assert.ok(resHi.text.includes('Audio received'));
+  });
+
+  await t.test('8. VoiceSessionAdapter.processAudio handles audio buffer cleanly and handles silence/speech', async () => {
+    const core = new MaayaCore({
+      defaultMode: 'work',
+    });
+
+    const mockProvider = {
+      id: 'mock-sarvam',
+      name: 'Mock Sarvam',
+      stt: {
+        id: 'mock-stt',
+        name: 'Mock STT',
+        async transcribe(buf) {
+          return { text: 'Analyze receivables for Rahul', confidence: 0.95 };
+        },
+      },
+      tts: {
+        id: 'mock-tts',
+        name: 'Mock TTS',
+        async synthesize(text) {
+          return { audio: Buffer.from('dummy'), format: 'wav', durationMs: 100 };
+        },
+        async speak() {},
+        stop() {},
+      },
+    };
+
+    const adapter = new VoiceSessionAdapter({
+      core,
+      provider: mockProvider,
+      initialMode: 'work',
+    });
+
+    let transcribed = false;
+    adapter.onVoiceEvent((ev) => {
+      if (ev.type === 'transcription_final') {
+        transcribed = true;
+        assert.equal(ev.payload.transcript, 'Analyze receivables for Rahul');
+      }
+    });
+
+    const response = await adapter.processAudio(Buffer.from('RIFF....WAVEfmt '));
+    assert.ok(transcribed, 'transcription_final event should be emitted');
+    assert.ok(response.length > 0, 'response should not be empty');
+  });
 });

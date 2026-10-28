@@ -34,6 +34,8 @@ public class WinMMRecorder {
 '@
 Add-Type -TypeDefinition $code;
 [WinMMRecorder]::mciSendString('open new type waveaudio alias recsound', $null, 0, 0);
+[WinMMRecorder]::mciSendString('set recsound time format ms', $null, 0, 0);
+[WinMMRecorder]::mciSendString('set recsound alignment 2 bitspersample 16 samplespersec 16000 channels 1 bytespersec 32000', $null, 0, 0);
 [WinMMRecorder]::mciSendString('record recsound', $null, 0, 0);
 Start-Sleep -Seconds ${Math.max(1, Math.round(seconds))};
 [WinMMRecorder]::mciSendString('save recsound "${tempFile.replace(/\\/g, '\\\\')}"', $null, 0, 0);
