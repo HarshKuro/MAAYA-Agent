@@ -107,10 +107,16 @@ export class NativeAudioRecorder {
       if (match) return match;
     }
 
+    // 1. Microphone Array (laptop built-in high-sensitivity beamforming microphones)
+    const micArray = devices.find((d) => /microphone array|array/i.test(d));
+    if (micArray) return micArray;
+
+    // 2. Connected Bluetooth earbuds / headset
     const headset = devices.find((d) => /headset|buds|airpods|bluetooth|wireless/i.test(d));
     if (headset) return headset;
 
-    const mic = devices.find((d) => /microphone|mic|array/i.test(d));
+    // 3. Any other microphone
+    const mic = devices.find((d) => /microphone|mic/i.test(d));
     if (mic) return mic;
 
     return devices[0];

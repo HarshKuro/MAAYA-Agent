@@ -211,6 +211,7 @@ export class VoiceSessionAdapter extends EventEmitter {
       );
 
       this.setStatus('speaking');
+      this.playback.reset();
       this.emitVoiceEvent('tts_start', { prompt: trimmed });
 
       // Chunk streaming tokens into sentences for immediate playback
@@ -245,7 +246,7 @@ export class VoiceSessionAdapter extends EventEmitter {
     this.emitVoiceEvent('transcription_partial', { bufferSize: audioBuffer.length });
 
     const sttResult = await this.provider.stt.transcribe(audioBuffer, {
-      language: 'en-IN',
+      language: process.env.SARVAM_STT_LANGUAGE || 'unknown',
     });
 
     const transcript = sttResult.text.trim();

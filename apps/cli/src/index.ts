@@ -25,7 +25,7 @@ import { AgentReasoningStage } from '@maaya/agent';
 import { BusinessContextService } from '@maaya/business';
 import { PermissionEngine, ToolAuditLogger } from '@maaya/security';
 import { createDefaultToolRegistry } from '@maaya/tools';
-import { getDefaultMode, setDefaultMode } from '@maaya/config';
+import { getDefaultMode, setDefaultMode, loadMaayaEnv } from '@maaya/config';
 import { InboxRepository, InboxTriageEngine, InboxFiler, TriageDestination } from '@maaya/capture';
 import {
   StudySubjectRepository,
@@ -78,9 +78,8 @@ import {
 } from './commands/stubs.js';
 import { runVoiceCommand } from './commands/voice.js';
 
-// Load .env
-const __dirname = dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: join(__dirname, '../../..', '.env') });
+// Robustly load environment variables across local, global npm link, and home directory
+loadMaayaEnv();
 
 const registry = new ModelProviderRegistry();
 const defaultProvider = registry.getDefault();

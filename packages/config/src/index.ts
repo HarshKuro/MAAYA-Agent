@@ -1,6 +1,54 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+
+
+/**
+ * Robustly loads MAAYA environment variables from candidate paths:
+ * 1. Current working directory .env
+ * 2. User home directory ~/.maaya/.env
+ * 3. Repository root via realpath traversal
+ * 4. Known fallback repository location
+ */
+export function loadMaayaEnv(): void {
+  const candidates: string[] = [];
+
+  // 1. Current working directory
+  candidates.push(path.join(process.cwd(), '.env'));
+
+  // 2. Global app data directory (~/.maaya/.env)
+  candidates.push(path.join(getAppDataDir(), '.env'));
+
+  // 3. Resolve repo root via realpath
+  try {
+    const currentModule = fs.realpathSync(fileURLToPath(import.meta.url));
+    let dir = path.dirname(currentModule);
+    for (let i = 0; i < 6; i++) {
+      const candidate = path.join(dir, '.env');
+      if (fs.existsSync(candidate) && !candidates.includes(candidate)) {
+        candidates.push(candidate);
+      }
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  } catch {}
+
+  // 4. Default repo location fallback
+  candidates.push('C:\\Users\\harsh\\Music\\maaya-system\\maaya-build-kit\\.env');
+
+  for (const envFile of candidates) {
+    if (fs.existsSync(envFile)) {
+      dotenv.config({ path: envFile });
+    }
+  }
+}
+
+// Execute auto-load
+loadMaayaEnv();
 
 /**
  * MAAYA Configuration & Environment Loader
@@ -22,6 +70,8 @@ export interface MaayaConfig {
   obsidianVaultPath?: string;
   defaultMode: 'work' | 'personal' | 'study';
 }
+
+
 
 /**
  * Resolves the MAAYA application data directory: ~/.maaya

@@ -231,5 +231,27 @@ Format:
 - Why: Ensures reliable, high-accuracy speech transcription across diverse Windows audio setups with immediate user feedback if the microphone is muted or inactive.
 - Alternatives considered: Using NAudio via C# P/Invoke (rejected due to COM memory protection violation risks in unmanaged PowerShell runspaces); relying solely on STT engine error returns (rejected because silent audio produces false "no speech" errors without diagnosing why).
 
+## D-021 — Multi-Tier Environment Resolution, Audio Playback Resilience, and Microphone Selection Heuristics
+- Date: 2026-10-29   - Phase: 10 / Voice Hardware   - Status: accepted
+- Decision: Implemented multi-tier configuration resolution and audio playback resilience for global CLI execution:
+  1. Multi-Tier Environment Resolution (`loadMaayaEnv`):
+     - When `maaya` is invoked globally via npm link (`npm link --workspace=apps/cli`), `import.meta.url` points into `AppData\Roaming\npm\node_modules\@maaya\cli`, causing relative `.env` resolution to fail if invoked from arbitrary working directories (e.g. `C:\Users\harsh>`).
+     - Added `loadMaayaEnv()` in `@maaya/config` that searches in precedence order:
+       1. Current working directory (`process.cwd()/.env`)
+       2. User home directory (`~/.maaya/.env` and `~/.env`)
+       3. Realpath-resolved repository root (`fs.realpathSync`)
+       4. Fallback relative paths.
+     - Automatically synced `C:\Users\harsh\.maaya\.env` so global commands always access `SARVAM_API_KEY`, `DATABASE_URL`, and other provider keys regardless of cwd.
+  2. Playback Queue Reset:
+     - Reset `AudioPlaybackController.isInterrupted` state before queueing streaming sentences in `handleUtterance()`, preventing subsequent speech responses from being silently discarded following an interruption.
+  3. Default Microphone Selection Heuristics:
+     - Default to the laptop's built-in beamforming `Microphone Array` when present, ensuring room speech works reliably even if Bluetooth earbuds (e.g. CMF Buds 2) are connected but resting on the desk or charging in their case.
+     - Retained full instant device switching via `/device Buds` or `/device 2` and `--device` CLI flag.
+  4. Resilient Windows Audio Playback:
+     - `NativeAudioPlayer` first attempts streaming low-latency playback via `ffplay -nodisp -autoexit -loglevel quiet`. If `ffplay` fails or cannot access the audio endpoint, it seamlessly falls back to PowerShell `System.Media.SoundPlayer`.
+- Why: Eliminates silent failures in global CLI runs, prevents speech playback from being muted after interruption, and ensures natural voice capture from the laptop mic without requiring manual configuration.
+- Alternatives considered: Forcing user to set Windows environment variables manually (poor UX and security risk); assuming earbuds are always worn when paired (causes failure whenever earbuds are on desk).
+
+
 
 

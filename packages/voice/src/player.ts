@@ -37,11 +37,17 @@ export class NativeAudioPlayer {
     try {
       fs.writeFileSync(tempFile, Buffer.from(audioBuffer));
 
-      if (NativeAudioPlayer.hasFfplay()) {
-        await this.runProcess('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'quiet', tempFile]);
-      } else if (platform === 'win32') {
-        const script = `$p = New-Object System.Media.SoundPlayer '${tempFile.replace(/'/g, "''")}'; $p.PlaySync(); $p.Dispose();`;
-        await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
+      if (platform === 'win32') {
+        let played = false;
+        if (NativeAudioPlayer.hasFfplay()) {
+          played = await this.runProcess('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'error', tempFile]);
+        }
+        if (!played) {
+          const script = `$p = New-Object System.Media.SoundPlayer '${tempFile.replace(/'/g, "''")}'; $p.PlaySync(); $p.Dispose();`;
+          await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
+        }
+      } else if (NativeAudioPlayer.hasFfplay()) {
+        await this.runProcess('ffplay', ['-nodisp', '-autoexit', '-loglevel', 'error', tempFile]);
       } else if (platform === 'darwin') {
         await this.runProcess('/usr/bin/afplay', [tempFile]);
       } else {
@@ -79,21 +85,21 @@ export class NativeAudioPlayer {
     this.currentProcess = undefined;
   }
 
-  private runProcess(cmd: string, args: string[]): Promise<void> {
+  private runProcess(cmd: string, args: string[]): Promise<boolean> {
     return new Promise((resolve) => {
       try {
         this.currentProcess = spawn(cmd, args, { stdio: 'ignore' });
-        this.currentProcess.on('close', () => {
+        this.currentProcess.on('close', (code) => {
           this.currentProcess = undefined;
-          resolve();
+          resolve(code === 0);
         });
         this.currentProcess.on('error', () => {
           this.currentProcess = undefined;
-          resolve();
+          resolve(false);
         });
       } catch {
         this.currentProcess = undefined;
-        resolve();
+        resolve(false);
       }
     });
   }

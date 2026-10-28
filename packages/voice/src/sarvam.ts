@@ -41,7 +41,7 @@ export class SarvamSttProvider implements SpeechToText {
     this.apiKey = config.apiKey || process.env.SARVAM_API_KEY || '';
     this.model = config.sttModel || 'saaras:v4';
     this.mode = config.sttMode || 'transcribe';
-    this.defaultLanguageCode = config.defaultLanguageCode || 'hi-IN';
+    this.defaultLanguageCode = config.defaultLanguageCode || process.env.SARVAM_STT_LANGUAGE || 'unknown';
   }
 
   private normalizeLanguageCode(lang?: string): string | undefined {
@@ -87,7 +87,11 @@ export class SarvamSttProvider implements SpeechToText {
       uint8 = merged;
     }
 
-    if (!this.apiKey) {
+    const apiKey = this.apiKey || process.env.SARVAM_API_KEY || '';
+    if (!apiKey) {
+      if (process.env.DEBUG_VOICE || process.env.NODE_ENV !== 'production') {
+        console.warn('⚠️ [Sarvam STT]: SARVAM_API_KEY is not configured in .env or ~/.maaya/.env');
+      }
       return {
         text: 'Audio received (SARVAM_API_KEY not configured)',
         confidence: 0.5,
@@ -169,7 +173,11 @@ export class SarvamTtsProvider implements TextToSpeech {
     const speaker = options?.voice || this.getSpeakerForGender(options?.gender);
     const languageCode = options?.language || this.defaultLanguageCode;
 
-    if (!this.apiKey) {
+    const apiKey = this.apiKey || process.env.SARVAM_API_KEY || '';
+    if (!apiKey) {
+      if (process.env.DEBUG_VOICE || process.env.NODE_ENV !== 'production') {
+        console.warn('⚠️ [Sarvam TTS]: SARVAM_API_KEY is not configured in .env or ~/.maaya/.env');
+      }
       const dummy = Buffer.from(`SARVAM_TTS_AUDIO:${cleanedText}`, 'utf-8');
       return {
         audio: dummy,
@@ -262,9 +270,13 @@ export class SarvamTtsProvider implements TextToSpeech {
       const res = await this.synthesize(text, options);
       if (this.stopped) return;
 
-      if (this.apiKey && res.audio && res.audio.length > 0) {
+      const key = this.apiKey || process.env.SARVAM_API_KEY || '';
+      if (key && res.audio && res.audio.length > 0 && !res.audio.toString('utf-8', 0, 16).startsWith('SARVAM_TTS_')) {
         await this.player.playBuffer(res.audio, 'wav');
       } else {
+        if (!key) {
+          console.warn('⚠️ [Sarvam TTS]: SARVAM_API_KEY is missing. Spoken audio cannot play.');
+        }
         const simulatedDuration = Math.min(text.length * 35, 2000);
         await new Promise(r => setTimeout(r, simulatedDuration));
       }

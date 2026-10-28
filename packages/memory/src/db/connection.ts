@@ -1,12 +1,24 @@
 import pg from 'pg';
 import dotenv from 'dotenv';
+import * as fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-// Ensure .env is loaded
-const __dirname = dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: join(__dirname, '../../../..', '.env') });
-dotenv.config();
+// Ensure .env is loaded robustly
+const envCandidates = [
+  join(process.cwd(), '.env'),
+  join(process.env.USERPROFILE || process.env.HOME || '', '.maaya', '.env'),
+  'C:\\Users\\harsh\\Music\\maaya-system\\maaya-build-kit\\.env',
+];
+try {
+  const modPath = fileURLToPath(import.meta.url);
+  envCandidates.push(join(dirname(modPath), '../../../..', '.env'));
+} catch {}
+for (const cand of envCandidates) {
+  if (cand && fs.existsSync(cand)) {
+    dotenv.config({ path: cand });
+  }
+}
 
 let globalPool: pg.Pool | null = null;
 

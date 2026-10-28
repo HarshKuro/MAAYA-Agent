@@ -229,6 +229,14 @@ async function runInteractiveVoiceLoop(
         continue;
       }
 
+      if (trimmed.toLowerCase() === '/test' || trimmed.toLowerCase() === '/sound') {
+        console.log(colors.cyan(`\n${glyphs.sparkle} [Playing Audio Speaker / Headphone Test]...`));
+        await adapter.speakDirectly("This is a voice test from MAAYA. If you can hear this audio clearly, your speaker output is working properly.");
+        await adapter.waitForPlayback();
+        console.log(colors.green(`\n${glyphs.check} [Audio Test Complete]\n`));
+        continue;
+      }
+
       if (trimmed.toLowerCase() === '/devices') {
         const devices = recorder.listDevices();
         const active = recorder.getActiveDevice();
@@ -292,7 +300,10 @@ async function runInteractiveVoiceLoop(
           const metrics = calculateWavMetrics(wavBuffer);
           if (metrics.isSilent) {
             console.log(colors.yellow(`\n⚠️  [Silence Detected] Microphone input level is near zero (Peak: ${metrics.peakPercent.toFixed(1)}%, RMS: ${metrics.rms.toFixed(1)}).`));
-            console.log(colors.dim(`    Please check if your microphone is unmuted, or type "/devices" to select another audio device.`));
+            console.log(colors.dim(`    Active mic: "${currentMic}".`));
+            console.log(colors.dim(`    • To use laptop mic: type "/device Array"`));
+            console.log(colors.dim(`    • To use CMF Buds 2: type "/device Buds"`));
+            console.log(colors.dim(`    • Type "/devices" to list all available inputs.`));
           } else {
             console.log(colors.dim(`    [Audio Signal Level: ${metrics.peakPercent.toFixed(0)}% Peak, RMS ${metrics.rms.toFixed(0)}]`));
           }

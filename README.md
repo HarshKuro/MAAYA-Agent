@@ -153,6 +153,8 @@ node apps/cli/dist/index.js doctor
 | `maaya ask "<query>"` | Single-shot query streaming; add `-v` / `--voice` for spoken voice output, `-r` for mic recording |
 | `maaya ask "<query>" -v` | Ask query and speak response aloud via configured TTS engine |
 | `maaya ask -r 5 -v` | Record 5 seconds from microphone and speak response aloud |
+| `maaya ask --provider sarvam "<question>"` | Query Sarvam-105b directly with operational context |
+| `maaya voice` | Interactive voice command center with live mic recording & spoken output |
 | `maaya status` | System status snapshot, active mode, and live operational counts |
 | `maaya doctor` | Comprehensive diagnostic preflight and actionable troubleshooting |
 
@@ -202,7 +204,7 @@ node apps/cli/dist/index.js doctor
 MAAYA enforces strict automated testing before any phase completion:
 
 ```bash
-# Run full test suite (100 tests covering Core, Memory, RAG, Reasoning, Business, Tools, Study, CLI, Voice, Sarvam AI)
+# Run full test suite (112 tests covering Core, Memory, RAG, Reasoning, Business, Tools, Study, CLI, Voice, Sarvam AI, Local Voice)
 npm test
 
 # Static type checking
