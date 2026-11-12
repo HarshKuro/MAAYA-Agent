@@ -59,6 +59,7 @@ export interface UserPreferences {
   obsidianSyncEnabled?: boolean;
   obsidianExcludedTypes?: string[];
   offlineQueuePath?: string;
+  proactive?: Partial<ProactivePreferences>;
   [key: string]: unknown;
 }
 
@@ -70,6 +71,77 @@ export interface MaayaConfig {
   obsidianVaultPath?: string;
   defaultMode: 'work' | 'personal' | 'study';
 }
+
+export interface ProactiveCategoryConfig {
+  enabled: boolean;
+  modeScope: ('work' | 'personal' | 'study')[];
+  thresholds?: Record<string, number | string | boolean>;
+}
+
+export interface ProactivePreferences {
+  enabled: boolean;
+  categories: Record<string, ProactiveCategoryConfig>;
+  rateLimitPerHour: number;
+  cooldownMinutes: number;
+  quietHours: {
+    enabled: boolean;
+    start: string;
+    end: string;
+  };
+  weeklyDigest: {
+    enabled: boolean;
+    dayOfWeek: number;
+    hour: number;
+  };
+}
+
+export const DEFAULT_PROACTIVE_PREFERENCES: ProactivePreferences = {
+  enabled: false, // Strictly OFF by default
+  categories: {
+    commitments: {
+      enabled: true,
+      modeScope: ['work'],
+      thresholds: { warningHours: 24 },
+    },
+    financials: {
+      enabled: true,
+      modeScope: ['work'],
+      thresholds: { overdueDays: 30, minAmount: 50000 },
+    },
+    tasks: {
+      enabled: true,
+      modeScope: ['work'],
+      thresholds: { stalledProjectDays: 14 },
+    },
+    decisions: {
+      enabled: true,
+      modeScope: ['work'],
+      thresholds: { similarityThreshold: 0.75 },
+    },
+    study_flashcards: {
+      enabled: false, // OPT-IN for study mode
+      modeScope: ['study'],
+      thresholds: { maxCards: 10 },
+    },
+    weekly_digest: {
+      enabled: false, // OPT-IN
+      modeScope: ['work'],
+      thresholds: {},
+    },
+  },
+  rateLimitPerHour: 3,
+  cooldownMinutes: 1440, // 24 hours
+  quietHours: {
+    enabled: true,
+    start: '22:00',
+    end: '08:00',
+  },
+  weeklyDigest: {
+    enabled: false, // OFF by default
+    dayOfWeek: 0,   // Sunday
+    hour: 18,       // 6:00 PM
+  },
+};
 
 
 
@@ -189,4 +261,106 @@ export function loadConfig(): Partial<MaayaConfig> {
     obsidianVaultPath: process.env.OBSIDIAN_VAULT_PATH || userCfg.obsidianVaultPath,
     defaultMode: getDefaultMode(),
   };
+}
+
+/**
+ * Retrieves the complete proactive intelligence configuration.
+ */
+export function getProactiveConfig(): ProactivePreferences {
+  const cfg = getUserConfig();
+  const userProactive = cfg.proactive || {};
+  return {
+    enabled: process.env.MAAYA_PROACTIVE_ENABLED !== undefined
+      ? process.env.MAAYA_PROACTIVE_ENABLED === 'true'
+      : (userProactive.enabled ?? DEFAULT_PROACTIVE_PREFERENCES.enabled),
+    categories: {
+      ...DEFAULT_PROACTIVE_PREFERENCES.categories,
+      ...(userProactive.categories || {}),
+    },
+    rateLimitPerHour: userProactive.rateLimitPerHour ?? DEFAULT_PROACTIVE_PREFERENCES.rateLimitPerHour,
+    cooldownMinutes: userProactive.cooldownMinutes ?? DEFAULT_PROACTIVE_PREFERENCES.cooldownMinutes,
+    quietHours: {
+      ...DEFAULT_PROACTIVE_PREFERENCES.quietHours,
+      ...(userProactive.quietHours || {}),
+    },
+    weeklyDigest: {
+      ...DEFAULT_PROACTIVE_PREFERENCES.weeklyDigest,
+      ...(userProactive.weeklyDigest || {}),
+    },
+  };
+}
+
+/**
+ * Saves and updates proactive intelligence configuration in ~/.maaya/config.json.
+ */
+export function saveProactiveConfig(prefs: Partial<ProactivePreferences>): ProactivePreferences {
+  const current = getProactiveConfig();
+  const updated: ProactivePreferences = {
+    ...current,
+    ...prefs,
+    categories: {
+      ...current.categories,
+      ...(prefs.categories || {}),
+    },
+    quietHours: {
+      ...current.quietHours,
+      ...(prefs.quietHours || {}),
+    },
+    weeklyDigest: {
+      ...current.weeklyDigest,
+      ...(prefs.weeklyDigest || {}),
+    },
+  };
+  saveUserConfig({ proactive: updated });
+  return updated;
+}
+
+/**
+ * Checks if proactive intelligence is globally enabled.
+ */
+export function isProactiveEnabled(): boolean {
+  return getProactiveConfig().enabled;
+}
+
+/**
+ * Globally enables or disables proactive intelligence.
+ */
+export function setProactiveEnabled(enabled: boolean): boolean {
+  saveProactiveConfig({ enabled });
+  return enabled;
+}
+
+/**
+ * Checks whether a specific monitoring category is enabled for a given mode.
+ */
+export function isCategoryEnabledForMode(category: string, mode: 'work' | 'personal' | 'study'): boolean {
+  const config = getProactiveConfig();
+  if (!config.enabled) return false;
+  const cat = config.categories[category];
+  if (!cat || !cat.enabled) return false;
+  return cat.modeScope.includes(mode);
+}
+
+/**
+ * Configures category enablement, mode scope, and threshold settings.
+ */
+export function setCategoryEnabled(
+  category: string,
+  enabled: boolean,
+  modeScope?: ('work' | 'personal' | 'study')[],
+  thresholds?: Record<string, number | string | boolean>
+): void {
+  const config = getProactiveConfig();
+  const existing = config.categories[category] || {
+    enabled: false,
+    modeScope: ['work'],
+    thresholds: {},
+  };
+  const updatedCat: ProactiveCategoryConfig = {
+    enabled,
+    modeScope: modeScope ?? existing.modeScope,
+    thresholds: thresholds ? { ...(existing.thresholds || {}), ...thresholds } : existing.thresholds,
+  };
+  config.categories[category] = updatedCat;
+  saveProactiveConfig({ categories: config.categories });
 }
