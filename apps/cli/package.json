@@ -19,6 +19,7 @@
     "@maaya/core": "*",
     "@maaya/memory": "*",
     "@maaya/models": "*",
+    "@maaya/monitoring": "*",
     "@maaya/obsidian": "*",
     "@maaya/rag": "*",
     "@maaya/security": "*",

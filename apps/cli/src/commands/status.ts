@@ -10,6 +10,8 @@ import { ModelProviderRegistry } from '@maaya/models';
 import { BusinessMetricsProvider, ProjectRepository, CommitmentRepository, FinanceRepository } from '@maaya/business';
 import { StudyCardRepository } from '@maaya/study';
 import { InboxRepository } from '@maaya/capture';
+import { isProactiveEnabled } from '@maaya/config';
+import { ProactiveNotificationRepository } from '@maaya/monitoring';
 
 export interface SystemStatusSnapshot {
   activeMode: string;
@@ -18,6 +20,8 @@ export interface SystemStatusSnapshot {
   networkMode: string;
   dbConnected: boolean;
   pgvectorInstalled: boolean;
+  proactiveEnabled: boolean;
+  pendingProactiveAlerts: number;
   activeProjects: number;
   blockingTasks: number;
   pendingCommitments: number;
@@ -84,6 +88,16 @@ export async function getSystemStatus(pool: Pool): Promise<SystemStatusSnapshot>
     // Database or schema unpopulated
   }
 
+  let proactiveEnabled = isProactiveEnabled();
+  let pendingProactiveAlerts = 0;
+  if (proactiveEnabled) {
+    try {
+      const pRepo = new ProactiveNotificationRepository(pool);
+      const alerts = await pRepo.getUndeliveredNotifications();
+      pendingProactiveAlerts = alerts.length;
+    } catch {}
+  }
+
   return {
     activeMode,
     providerName,
@@ -91,6 +105,8 @@ export async function getSystemStatus(pool: Pool): Promise<SystemStatusSnapshot>
     networkMode,
     dbConnected,
     pgvectorInstalled,
+    proactiveEnabled,
+    pendingProactiveAlerts,
     activeProjects,
     blockingTasks,
     pendingCommitments,
@@ -121,6 +137,7 @@ export function formatSystemStatus(status: SystemStatusSnapshot): string {
     `Model Provider:      ${providerGlyph} ${providerText}`,
     `Network Profile:     ${colors.highlight(status.networkMode)}`,
     `Database:            ${dbGlyph} ${dbText}`,
+    `Proactive Intel:     ${status.proactiveEnabled ? colors.success('Active') : colors.muted('Disabled (opt-in)')}${status.pendingProactiveAlerts > 0 ? ` (${colors.warning(status.pendingProactiveAlerts + ' alerts')})` : ''}`,
     '',
     `${colors.bold('OPERATIONAL METRICS')}`,
     divider(56),

@@ -9,6 +9,8 @@ import { colors, glyphs, drawHeader, divider, padRight } from '../ui/theme.js';
 import { BusinessContextService } from '@maaya/business';
 import { StudyCardRepository, StudySubjectRepository, StudyProgressTracker } from '@maaya/study';
 import { InboxRepository } from '@maaya/capture';
+import { isProactiveEnabled } from '@maaya/config';
+import { ProactiveNotificationRepository } from '@maaya/monitoring';
 
 export interface TodayItem {
   glyph: string;
@@ -38,6 +40,24 @@ export async function generateTodayBriefing(
     const items: TodayItem[] = [];
 
     try {
+      // (a0) Proactive Alerts (Phase 11)
+      if (isProactiveEnabled()) {
+        try {
+          const proactiveRepo = new ProactiveNotificationRepository(pool);
+          const pendingAlerts = await proactiveRepo.getUndeliveredNotifications(normMode as any);
+          for (const alert of pendingAlerts) {
+            items.push({
+              glyph: glyphs.warning,
+              title: alert.title,
+              detail: alert.message,
+              badge: alert.priority === 'urgent' ? 'URGENT' : 'PROACTIVE',
+              badgeColor: alert.priority === 'urgent' ? colors.danger : colors.warning,
+              priorityScore: alert.priority === 'urgent' ? 150 : 110,
+            });
+          }
+        } catch {}
+      }
+
       // (a) Overdue receivables (Highest priority)
       const overdueReceivables = await businessService.finance.getOverdueReceivables();
       for (const rec of overdueReceivables) {
@@ -152,6 +172,23 @@ export async function generateTodayBriefing(
     const items: TodayItem[] = [];
 
     try {
+      if (isProactiveEnabled()) {
+        try {
+          const proactiveRepo = new ProactiveNotificationRepository(pool);
+          const pendingAlerts = await proactiveRepo.getUndeliveredNotifications('study');
+          for (const alert of pendingAlerts) {
+            items.push({
+              glyph: glyphs.warning,
+              title: alert.title,
+              detail: alert.message,
+              badge: 'PROACTIVE',
+              badgeColor: colors.warning,
+              priorityScore: 100,
+            });
+          }
+        } catch {}
+      }
+
       const dueCards = await cardRepo.getDueCards();
       if (dueCards.length > 0) {
         items.push({
