@@ -9,6 +9,7 @@ import { EventEmitter } from 'node:events';
 import type { MaayaCore, Mode, Session } from '@maaya/core';
 import type { ConfirmationRequest } from '@maaya/security';
 import type {
+  TtsOptions,
   VoiceEvent,
   VoiceEventListener,
   VoiceProvider,
@@ -223,10 +224,7 @@ export class VoiceSessionAdapter extends EventEmitter {
 
       for await (const sentence of sentenceStream) {
         fullResponse += (fullResponse ? ' ' : '') + sentence;
-        this.playback.enqueue(sentence, sentenceIndex++, {
-          gender: 'female',
-          rate: this.session.mode === 'work' ? 1.05 : 1.0,
-        });
+        this.playback.enqueue(sentence, sentenceIndex++, this.getTtsOptionsForMode());
       }
 
       this.setStatus('idle');
@@ -276,11 +274,22 @@ export class VoiceSessionAdapter extends EventEmitter {
     return handler(request);
   }
 
-  public async speakDirectly(text: string): Promise<void> {
+  public getTtsOptionsForMode(mode: Mode = this.session.mode): TtsOptions {
+    const isWork = mode === 'work';
+    const isStudy = mode === 'study';
+    return {
+      mode,
+      gender: 'female',
+      rate: isWork ? 1.05 : (isStudy ? 0.98 : 1.0),
+    };
+  }
+
+  public async speakDirectly(text: string, options?: TtsOptions): Promise<void> {
     const cleaned = SentenceStreamingChunker.cleanForSpeech(text);
     this.setStatus('speaking');
     this.playback.reset();
-    this.playback.enqueue(cleaned, 0, { gender: 'female' });
+    const ttsOptions = { ...this.getTtsOptionsForMode(), ...(options || {}) };
+    this.playback.enqueue(cleaned, 0, ttsOptions);
   }
 
   public stopSpeaking(): void {

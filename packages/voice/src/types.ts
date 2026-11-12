@@ -50,6 +50,7 @@ export interface TtsOptions {
   pitch?: number;
   volume?: number;
   format?: AudioFormat;
+  mode?: Mode;
 }
 
 export interface TtsResult {

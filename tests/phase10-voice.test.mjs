@@ -353,5 +353,29 @@ test('Phase 10 — Voice Subsystem & Interactive Companion Tests', async (t) => 
     assert.ok(cleanedArrows.includes('Research to Implementation to Deployment'), 'Arrows converted to natural spoken transition');
   });
 
+  await t.test('12. VoiceSessionAdapter provides distinct TTS options across work, personal, and study modes', () => {
+    const adapter = new VoiceSessionAdapter({
+      core,
+      provider: mockProvider,
+      initialMode: 'work',
+    });
+
+    const workOpts = adapter.getTtsOptionsForMode('work');
+    const personalOpts = adapter.getTtsOptionsForMode('personal');
+    const studyOpts = adapter.getTtsOptionsForMode('study');
+
+    assert.equal(workOpts.mode, 'work');
+    assert.equal(workOpts.rate, 1.05, 'Work mode speaks with crisp executive pace');
+
+    assert.equal(personalOpts.mode, 'personal');
+    assert.equal(personalOpts.rate, 1.0, 'Personal mode speaks with natural conversational pace');
+
+    assert.equal(studyOpts.mode, 'study');
+    assert.equal(studyOpts.rate, 0.98, 'Study mode speaks with deliberate pedagogical cadence');
+
+    assert.notEqual(workOpts.rate, studyOpts.rate);
+    assert.notEqual(personalOpts.rate, workOpts.rate);
+  });
+
   await closePool();
 });

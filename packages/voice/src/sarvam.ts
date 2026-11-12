@@ -6,6 +6,7 @@
  * - Text-to-Speech: Bulbul v4-flash (`bulbul:v4-flash`) with natural Indian female speaker ('simran_en_customer').
  */
 
+import type { Mode } from '@maaya/core';
 import type {
   SpeechToText,
   SttOptions,
@@ -170,7 +171,7 @@ export class SarvamTtsProvider implements TextToSpeech {
   public async synthesize(text: string, options?: TtsOptions): Promise<TtsResult> {
     const startTime = Date.now();
     const cleanedText = SentenceStreamingChunker.cleanForSpeech(text);
-    const speaker = options?.voice || this.getSpeakerForGender(options?.gender);
+    const speaker = options?.voice || this.getSpeakerForMode(options?.mode, options?.gender);
     const languageCode = options?.language || this.defaultLanguageCode;
 
     const apiKey = this.apiKey || process.env.SARVAM_API_KEY || '';
@@ -300,7 +301,27 @@ export class SarvamTtsProvider implements TextToSpeech {
     this.player.stop();
   }
 
-  private getSpeakerForGender(gender?: string): string {
+  public getSpeakerForMode(mode?: Mode, gender?: string): string {
+    if (!mode) {
+      return this.getSpeakerForGender(gender);
+    }
+    // Mode-specific Sarvam speakers:
+    // Work mode: crisp, professional executive (simran_en_customer / aditya)
+    // Personal mode: warm, friendly conversational (kavya / aravind)
+    // Study mode: patient, clear active tutor (ananya / rohit)
+    if (mode === 'work') {
+      return gender === 'male' ? 'aditya' : 'simran_en_customer';
+    }
+    if (mode === 'personal') {
+      return gender === 'male' ? 'aravind' : 'kavya';
+    }
+    if (mode === 'study') {
+      return gender === 'male' ? 'rohit' : 'ananya';
+    }
+    return this.getSpeakerForGender(gender);
+  }
+
+  public getSpeakerForGender(gender?: string): string {
     if (gender === 'male') {
       return 'aditya';
     }

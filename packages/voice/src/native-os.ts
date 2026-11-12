@@ -93,14 +93,16 @@ $synth.Dispose();
     try {
       if (platform === 'win32') {
         // Windows System.Speech speak directly with Base64 encoding for quote/newline resilience
-        const gender = options?.gender || 'female';
-        const rate = options?.rate ? Math.min(10, Math.max(-10, Math.round((options.rate - 1.0) * 5))) : 0;
+        const gender = options?.gender || (options?.mode === 'work' ? 'female' : 'female');
+        const defaultRate = options?.mode === 'work' ? 1.05 : (options?.mode === 'study' ? 0.95 : 1.0);
+        const effectiveRate = options?.rate || defaultRate;
+        const rate = Math.min(10, Math.max(-10, Math.round((effectiveRate - 1.0) * 5)));
         const b64 = Buffer.from(text, 'utf-8').toString('base64');
         const script = `
 Add-Type -AssemblyName System.Speech;
 $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer;
 $synth.Rate = ${rate};
-${gender === 'female' ? '$synth.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female);' : ''}
+${gender === 'female' ? '$synth.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Female);' : '$synth.SelectVoiceByHints([System.Speech.Synthesis.VoiceGender]::Male);'}
 ${options?.voice ? `$synth.SelectVoice('${options.voice.replace(/'/g, "''")}');` : ''}
 $b = [System.Convert]::FromBase64String('${b64}');
 $t = [System.Text.Encoding]::UTF8.GetString($b);
@@ -109,7 +111,11 @@ $synth.Dispose();
 `;
         await this.runProcess('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script]);
       } else if (platform === 'darwin') {
-        const voice = options?.voice || (options?.gender === 'female' ? 'Samantha' : 'Alex');
+        let defaultDarwinVoice = 'Samantha';
+        if (options?.mode === 'work') defaultDarwinVoice = options?.gender === 'male' ? 'Daniel' : 'Samantha';
+        else if (options?.mode === 'personal') defaultDarwinVoice = options?.gender === 'male' ? 'Oliver' : 'Victoria';
+        else if (options?.mode === 'study') defaultDarwinVoice = options?.gender === 'male' ? 'Daniel' : 'Serena';
+        const voice = options?.voice || defaultDarwinVoice;
         await this.runProcess('/usr/bin/say', ['-v', voice, text]);
       } else {
         // Linux

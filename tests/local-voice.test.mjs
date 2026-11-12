@@ -103,5 +103,39 @@ test('Local Voice Models (Kokoro-82M TTS & faster-whisper STT) Tests', async (t)
     assert.ok(res.includes('personal mode'));
     assert.equal(adapter.getMode(), 'personal');
   });
+
+  await t.test('8. Kokoro TTS supports distinct voices and rates for all 3 modes (Iron Man & JARVIS dynamic)', async () => {
+    const tts = new KokoroTtsProvider({ timeoutMs: 500 });
+
+    // Mode-specific voice allocation
+    const workVoice = tts.getVoiceForMode('work');
+    const personalVoice = tts.getVoiceForMode('personal');
+    const studyVoice = tts.getVoiceForMode('study');
+
+    assert.equal(workVoice, 'af_sarah', 'Work mode allocates crisp executive voice');
+    assert.equal(personalVoice, 'af_bella', 'Personal mode allocates warm conversational voice');
+    assert.equal(studyVoice, 'bf_emma', 'Study mode allocates articulate academic tutor voice');
+    assert.notEqual(workVoice, personalVoice, 'Work and personal voices must be distinct');
+    assert.notEqual(workVoice, studyVoice, 'Work and study voices must be distinct');
+    assert.notEqual(personalVoice, studyVoice, 'Personal and study voices must be distinct');
+
+    // Male / JARVIS voice allocation
+    const workMale = tts.getVoiceForMode('work', 'male');
+    const personalMale = tts.getVoiceForMode('personal', 'male');
+    const studyMale = tts.getVoiceForMode('study', 'male');
+
+    assert.equal(workMale, 'bm_lewis', 'Work male voice allocates sharp British mission control voice');
+    assert.equal(personalMale, 'bm_george', 'Personal male voice allocates warm British workshop banter voice');
+    assert.equal(studyMale, 'bm_lewis', 'Study male voice allocates articulate engineering voice');
+
+    // Mode synthesis verification
+    const workSynth = await tts.synthesize('Status report, sir.', { mode: 'work' });
+    const personalSynth = await tts.synthesize('What is on your mind today, Tony?', { mode: 'personal' });
+    const studySynth = await tts.synthesize('Let us examine quantum tunneling from first principles.', { mode: 'study' });
+
+    assert.equal(workSynth.voiceName, 'af_sarah');
+    assert.equal(personalSynth.voiceName, 'af_bella');
+    assert.equal(studySynth.voiceName, 'bf_emma');
+  });
 });
 

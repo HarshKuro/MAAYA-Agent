@@ -331,15 +331,15 @@ export class ContextBuilderStage implements PipelineStage {
           }
         } catch {}
       }
-      contextStr += `\n\n[MODE DIRECTIVE: WORK (Chief-of-Staff)]\n- Direct, structured, evidence-led, and action-oriented.\n- Report known business state accurately; ask plainly when missing data rather than fabricating facts.\n- Opposition & Insight enabled.`;
+      contextStr += `\n\n[MODE DIRECTIVE: WORK (Chief-of-Staff)]\n- Direct, structured, evidence-led, and action-oriented, like JARVIS in mission control.\n- Report known business state accurately; ask plainly when missing data rather than fabricating facts.\n- Opposition & Insight enabled: respectfully flag risks and contradictions.`;
     }
     // Personal Mode: Relaxed & complete business silence
     else if (context.mode === 'personal') {
-      contextStr += `\n\n[MODE DIRECTIVE: PERSONAL]\n- Tone is relaxed, warm, and concise.\n- Strictly NO business updates, overdue invoices, or critique unless explicitly requested.\n- Focus on personal interests, life events, and preferences.`;
+      contextStr += `\n\n[MODE DIRECTIVE: PERSONAL]\n- Tone is relaxed, warm, and concise, like JARVIS in the workshop.\n- Strictly NO business updates, overdue invoices, or critique unless explicitly requested.\n- Focus on personal interests, life events, relaxation, and banter.`;
     }
     // Study Mode: Patient active learning tutor
     else if (context.mode === 'study') {
-      contextStr += `\n\n[MODE DIRECTIVE: STUDY (Active Tutor)]\n- Follow 4-part pedagogical pattern: 1 core fact, 1 concrete example, 1 misconception, and 1 check question.\n- Cite personal study notes if grounded; label unverified if relying on general knowledge.`;
+      contextStr += `\n\n[MODE DIRECTIVE: STUDY (Active Tutor)]\n- Follow 4-part pedagogical pattern: 1 core fact, 1 concrete example, 1 misconception, and 1 check question.\n- Like JARVIS breaking down engineering physics, clarify intuition and test understanding.\n- Cite personal study notes if grounded; label unverified if relying on general knowledge.`;
     }
 
     if (

@@ -173,4 +173,29 @@ test('Sarvam AI Integration Tests — Models and Voice Engine', async (t) => {
     assert.ok(transcribed, 'transcription_final event should be emitted');
     assert.ok(response.length > 0, 'response should not be empty');
   });
+
+  await t.test('9. Sarvam TTS provides distinct voices across work, personal, and study modes', async () => {
+    const tts = new SarvamTtsProvider({ apiKey: '' });
+
+    const workSpeaker = tts.getSpeakerForMode('work');
+    const personalSpeaker = tts.getSpeakerForMode('personal');
+    const studySpeaker = tts.getSpeakerForMode('study');
+
+    assert.equal(workSpeaker, 'simran_en_customer', 'Work mode allocates professional customer voice');
+    assert.equal(personalSpeaker, 'kavya', 'Personal mode allocates warm conversational voice');
+    assert.equal(studySpeaker, 'ananya', 'Study mode allocates clear instructional tutor voice');
+
+    assert.notEqual(workSpeaker, personalSpeaker, 'Work and personal speakers must differ');
+    assert.notEqual(workSpeaker, studySpeaker, 'Work and study speakers must differ');
+    assert.notEqual(personalSpeaker, studySpeaker, 'Personal and study speakers must differ');
+
+    // Synthesis passes mode-specific speaker name
+    const workRes = await tts.synthesize('Financial context loaded.', { mode: 'work' });
+    const personalRes = await tts.synthesize('Time for a workshop break.', { mode: 'personal' });
+    const studyRes = await tts.synthesize('Newtonian mechanics lecture.', { mode: 'study' });
+
+    assert.equal(workRes.voiceName, 'simran_en_customer');
+    assert.equal(personalRes.voiceName, 'kavya');
+    assert.equal(studyRes.voiceName, 'ananya');
+  });
 });

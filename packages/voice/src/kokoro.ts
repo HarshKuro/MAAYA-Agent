@@ -5,6 +5,7 @@
  * Implements OpenAI-compatible /v1/audio/speech endpoint with sub-second latency.
  */
 
+import type { Mode } from '@maaya/core';
 import type {
   TextToSpeech,
   TtsOptions,
@@ -65,8 +66,9 @@ export class KokoroTtsProvider implements TextToSpeech {
       };
     }
 
-    const voice = options?.voice || this.getVoiceForGender(options?.gender);
-    const speed = options?.rate || this.defaultSpeed;
+    const voice = options?.voice || this.getVoiceForMode(options?.mode, options?.gender);
+    const modeSpeed = options?.mode === 'work' ? 1.05 : (options?.mode === 'study' ? 0.98 : 1.0);
+    const speed = options?.rate || modeSpeed || this.defaultSpeed;
 
     try {
       const controller = new AbortController();
@@ -179,6 +181,26 @@ export class KokoroTtsProvider implements TextToSpeech {
     this.stopped = true;
     this.isSpeaking = false;
     this.player.stop();
+  }
+
+  public getVoiceForMode(mode?: Mode, gender?: string): string {
+    if (!mode) {
+      return this.getVoiceForGender(gender);
+    }
+    // Mode-specific neural voice allocation:
+    // Work mode: crisp, authoritative, executive / tactical (af_sarah or bm_lewis)
+    // Personal mode: warm, friendly, casual workshop / penthouse banter (af_bella or bm_george)
+    // Study mode: articulate, intellectual, patient active tutor (bf_emma or am_michael)
+    if (mode === 'work') {
+      return gender === 'male' ? 'bm_lewis' : 'af_sarah';
+    }
+    if (mode === 'personal') {
+      return gender === 'male' ? 'bm_george' : 'af_bella';
+    }
+    if (mode === 'study') {
+      return gender === 'male' ? 'bm_lewis' : 'bf_emma';
+    }
+    return this.getVoiceForGender(gender);
   }
 
   public getVoiceForGender(gender?: string): string {
