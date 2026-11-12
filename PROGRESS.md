@@ -758,20 +758,81 @@ Prompt: `prompts/phase-11-proactive-intelligence.md`
 
 ### Definition of Done
 
-- [ ] With monitoring enabled, an intentionally-created scenario (e.g. a commitment made overdue by manipulating its due date in test data) produces exactly one explainable notification, not a flood.
-- [ ] Disabling a monitoring category stops those notifications without affecting others.
-- [ ] Every notification is traceable to specific evidence via the audit log.
-- [ ] Proactive monitoring is limited to `work` by default; other modes need explicit opt-in (test)
-- [ ] Weekly digest reminder is opt-in and obeys rate limits and cooldowns (test)
-- [ ] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases
-- [ ] Typecheck and lint are clean
-- [ ] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed
-- [ ] `DECISIONS.md` updated with every non-obvious decision made in this phase
-- [ ] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
+- [x] With monitoring enabled, an intentionally-created scenario (e.g. a commitment made overdue by manipulating its due date in test data) produces exactly one explainable notification, not a flood. (Verified in `tests/phase11-proactive.test.mjs:DoD 1`)
+- [x] Disabling a monitoring category stops those notifications without affecting others. (Verified in `tests/phase11-proactive.test.mjs:DoD 2`)
+- [x] Every notification is traceable to specific evidence via the audit log. (Verified in `tests/phase11-proactive.test.mjs:DoD 3`)
+- [x] Proactive monitoring is limited to `work` by default; other modes need explicit opt-in (test) (Verified in `tests/phase11-proactive.test.mjs:DoD 4`)
+- [x] Weekly digest reminder is opt-in and obeys rate limits and cooldowns (test) (Verified in `tests/phase11-proactive.test.mjs:DoD 5`)
+- [x] Tests for this phase's code exist and pass (`npm test`); no regressions in earlier phases (Verified: 135/135 tests pass across all 11 phases with 0 failures)
+- [x] Typecheck and lint are clean (Verified: `npm run typecheck` and `npm run lint` report 0 errors)
+- [x] Work was committed in small conventional commits throughout the phase (`git log` shows it); no secrets or `.env` committed (Verified: 23+ atomic commits on `phase/11-proactive-intelligence`)
+- [x] `DECISIONS.md` updated with every non-obvious decision made in this phase (Recorded `D-022`)
+- [x] The End-of-Phase Report is written into this phase's section of `PROGRESS.md`
 
 ### Evidence & End-of-Phase Report
 
-_Not started._
+**What was created:**
+- `packages/memory`:
+  - `src/db/migrations/006_proactive_intelligence.ts`: Migration adding `proactive_notification_log` (with UUID primary key, rule ID, category, evidence type and ID, priority, active mode, delivered flag, read flag, and audit metadata JSONB) and `proactive_config` (for category enablement and mode scopes) with full reversible down migration.
+- `packages/config`:
+  - `src/index.ts`: Added proactive configuration management (`getProactiveConfig`, `saveProactiveConfig`, `isProactiveEnabled`, `setProactiveEnabled`, `isCategoryEnabledForMode`, `setCategoryEnabled`, `DEFAULT_PROACTIVE_PREFERENCES`) enforcing strict OFF-by-default proactive monitoring, mode scoping, and quiet hours.
+- `packages/monitoring`:
+  - `package.json` & `tsconfig.json`: New workspace package `@maaya/monitoring`.
+  - `src/types.ts`: Domain models for `ProactiveCategory`, `ProactivePriority`, `ProactiveNotification`, `NewProactiveNotification`, `ProactiveAuditProvenance`, `DetectionRule`, `RuleEvaluationResult`, `ProactivePreferences`, and `RateLimitConfig`.
+  - `src/repository.ts`: `ProactiveNotificationRepository` providing durable persistence, unread querying, delivery acknowledgment, audit provenance inspection, and window-based rate counts.
+  - `src/limiter.ts`: `RateLimiter` managing multi-tier spam suppression: in-batch deduplication, entity cooldown (`cooldownMinutes`, default 24h), hourly rate caps (`maxPerHour`, default 3), and quiet hours suppression (22:00-08:00) with priority escalation bypass.
+  - `src/engine.ts`: `ProactiveEngine` orchestrating rule evaluation against snapshots, checking category enablement, mode scopes, rate limiter policies, and saving audit logs.
+  - `src/rules/commitments.ts`: `CommitmentDetectionRule` alerting on overdue commitments (>due date) and approaching deadlines (<24 hours).
+  - `src/rules/financials.ts`: `FinancialReceivableRule` alerting on overdue (>30 days) and high-value (>₹50,000) receivables with Phase 7 `PermissionEngine` authorization (`FINANCIAL` access required) and strict `work` mode isolation.
+  - `src/rules/tasks.ts`: `TaskBlockerDetectionRule` surfacing ready tasks whose blocker dependencies completed and stalled active projects (>14 days inactive).
+  - `src/rules/decisions.ts`: `DecisionConflictDetectionRule` checking semantic contradiction using trigram similarity and negation detection against established memories.
+  - `src/rules/study.ts`: `StudyFlashcardDetectionRule` surfacing spaced repetition cards due for review, strictly mode-gated to `study` and requiring explicit user opt-in.
+  - `src/rules/digest.ts`: `WeeklyDigestRule` generating weekly memory review digest reminders adhering to rate limits and cooldowns.
+  - `src/dispatcher.ts`: `NotificationDispatcher` formatting alerts across CLI boxes, clean spoken voice prose (zero `*`, `**`, tables, or arrows), and weekly digest summaries.
+  - `src/index.ts`: Package entry point.
+- `apps/cli`:
+  - `src/commands/proactive.ts`: Proactive management command center (`maaya proactive [status|on|off|enable|disable|scan|log]`).
+  - `src/commands/today.ts`: Enhanced `maaya today` daily briefing with high-priority proactive warnings.
+  - `src/commands/status.ts`: Enhanced `maaya status` displaying proactive intelligence status and pending alert counts.
+- `packages/voice`:
+  - `src/adapter.ts`: Added `queueProactiveAlert` and `deliverQueuedAlerts` in `VoiceSessionAdapter` to speak proactive alerts strictly during natural conversational pauses when the engine is idle and active playback has concluded.
+- `tests`:
+  - `tests/phase11-wave1-monitoring.test.mjs`: Tests for config defaults, repository audit logging, rate limiter deduplication, cooldowns, and quiet hours (4 tests).
+  - `tests/phase11-wave2-rules.test.mjs`: Tests for all 5 detection rules, permission gating, and mode isolation (6 tests).
+  - `tests/phase11-wave3-integration.test.mjs`: Tests for CLI dispatch formatting, voice conversational pause delivery, and weekly digest (4 tests).
+  - `tests/phase11-proactive.test.mjs`: Comprehensive end-to-end DoD validation suite (5 tests).
+- `DECISIONS.md`: Recorded architectural decision `D-022`.
+
+**What changed:**
+- `packages/security/src/engine.ts`: Updated `evaluate()` so denied policy rules cleanly evaluate to `allowed: false`.
+- `packages/study/src/cards.ts`: Aligned column mapping with migration 005 schema (`prompt`, `answer`, `ease_factor`, `due_at`).
+- `apps/cli/src/index.ts`: Replaced future-phase stub with live `maaya proactive` command handler.
+
+**Verification Results:**
+- `npm test`: 135/135 tests pass across all phases 0 through 11 with 0 failures and 0 regressions.
+- `npm run typecheck`: 0 errors.
+- `npm run lint`: 0 errors.
+- Live CLI commands verified:
+  - `maaya proactive status`: Reports global status, quiet hours, and category scopes.
+  - `maaya proactive scan`: Evaluates snapshot and displays pending proactive alerts.
+  - `maaya proactive enable / disable`: Toggles categories and mode scopes cleanly.
+  - `maaya today`: Injects proactive warnings into daily briefing.
+  - `maaya status`: Displays proactive health indicators.
+
+**How to run:**
+- View proactive status: `node apps/cli/dist/index.js proactive status`
+- Scan system: `node apps/cli/dist/index.js proactive scan`
+- Enable/disable category: `node apps/cli/dist/index.js proactive enable commitments` / `node apps/cli/dist/index.js proactive disable commitments`
+- View notification log: `node apps/cli/dist/index.js proactive log`
+- View briefing with alerts: `node apps/cli/dist/index.js today`
+
+**How to test:**
+- Run all tests: `npm test`
+- Typecheck: `npm run typecheck`
+- Lint: `npm run lint`
+
+**Next Phase (Phase 12):**
+- Implement `Phase 12`: Operations: Backup, Export, Costs & Read-only Integrations (`prompts/phase-12-operations-integrations.md`).
 
 ---
 
