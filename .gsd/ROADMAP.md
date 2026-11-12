@@ -6,7 +6,7 @@ updated: 2026-10-27T12:50:00Z
 
 # Roadmap
 
-> **Current Phase:** 11 - Proactive Intelligence
+> **Current Phase:** 12 - Operations, Backup & Integrations
 > **Status:** ready_to_plan
 
 ## Must-Haves (from SPEC)
@@ -21,7 +21,7 @@ updated: 2026-10-27T12:50:00Z
 - [x] Triple modes (`work`, `personal`, `study`) and one-way Obsidian export
 - [x] CLI command-center experience, prioritized `today` briefings, and unified visual theme
 - [x] Native voice companion (STT/TTS)
-- [ ] Proactive intelligence and background daemon
+- [x] Proactive intelligence and background daemon
 - [ ] Encrypted backup/restore and operations
 - [ ] Verification suite and open-source launch packaging
 
@@ -179,15 +179,21 @@ updated: 2026-10-27T12:50:00Z
 ---
 
 ### Phase 11: Proactive Intelligence
-**Status:** 🔄 Ready to Start
+**Status:** ✅ Complete
 **Objective:** Implement background heartbeat, deadline warnings, daily morning briefing, and quiet hours policy.
 **Prompt:** `prompts/phase-11-proactive-intelligence.md`
 **Depends on:** Phase 10
 
+**Plans:**
+- [x] Plan 11.1: Database schema (migration 006), proactive configuration, and rate limiting with quiet hours
+- [x] Plan 11.2: Proactive engine and detection rules (commitments, receivables, blockers, decisions, flashcards)
+- [x] Plan 11.3: Multi-channel delivery (CLI today/status/proactive, voice conversational pause queueing, weekly digest)
+- [x] Plan 11.4: Comprehensive test suites, end-to-end DoD verification, and architectural decision D-022
+
 ---
 
 ### Phase 12: Operations, Backup & Integrations
-**Status:** ⬜ Not Started
+**Status:** 🔄 Ready to Start
 **Objective:** Encrypted database backup/restore, token cost auditing, and read-only calendar/email integrations.
 **Prompt:** `prompts/phase-12-operations-integrations.md`
 **Depends on:** Phase 11
@@ -225,8 +231,8 @@ updated: 2026-10-27T12:50:00Z
 | 8 | ✅ | Modes, Capture & Obsidian | `prompts/phase-08-modes-capture-obsidian-study.md` |
 | 9 | ✅ | CLI Command Center | `prompts/phase-09-cli-ux.md` |
 | 10 | ✅ | Voice Engine | `prompts/phase-10-voice.md` |
-| 11 | 🔄 | Proactive Intelligence | `prompts/phase-11-proactive-intelligence.md` |
-| 12 | ⬜ | Backup, Export & Operations | `prompts/phase-12-operations-integrations.md` |
+| 11 | ✅ | Proactive Intelligence | `prompts/phase-11-proactive-intelligence.md` |
+| 12 | 🔄 | Backup, Export & Operations | `prompts/phase-12-operations-integrations.md` |
 | 13 | ⬜ | Benchmark Evaluation Suite | `prompts/phase-13-testing-evaluation.md` |
 | 14 | ⬜ | Launch Preparation & Doctor | `prompts/phase-14-open-source-launch.md` |
 

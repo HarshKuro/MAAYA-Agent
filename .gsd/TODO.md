@@ -15,13 +15,18 @@
 
 ## Items
 
-### Phase 11: Proactive Intelligence (Upcoming)
-- [ ] Implement background heartbeat daemon and tick runner `high`
-- [ ] Implement deadline and overdue commitment proactive warning engine `high`
-- [ ] Implement morning briefing synthesizer with explainable audit logs `medium`
-- [ ] Implement quiet hours policy and notification delivery gates `medium`
+### Phase 12: Operations, Backup & Integrations (Upcoming)
+- [ ] Implement encrypted database backup and restore with manifest verification `high`
+- [ ] Implement portable export bundle with SCHEMA.md and secret redaction `medium`
+- [ ] Implement multi-provider cost tracking and opt-in budget threshold alerts `high`
+- [ ] Implement read-only calendar and email integrations with Phase 7 permission gating `medium`
 
 ### Completed Items
+- [x] Complete Phase 11 Proactive Intelligence, multi-channel alerts & explainable audit logs `high` — 2026-11-12
+- [x] Implement database migration 006 for proactive notifications and configuration `high` — 2026-11-12
+- [x] Implement multi-tier RateLimiter with quiet hours, entity cooldown, and hourly caps `high` — 2026-11-12
+- [x] Implement detection rules for commitments, financials, blockers, decisions, and study cards `high` — 2026-11-12
+- [x] Integrate proactive notifications into CLI (`today`, `status`, `proactive`) and voice pause delivery `medium` — 2026-11-12
 - [x] Complete Phase 0 Docker verification & scaffolding `high` — 2026-10-16
 - [x] Configure `.env` database password `high` — 2026-10-16
 - [x] Implement Phase 0 architecture docs in `docs/` `medium` — 2026-10-16

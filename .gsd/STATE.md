@@ -1,5 +1,5 @@
 ---
-updated: 2026-10-29T02:15:00Z
+updated: 2026-11-12T23:50:00Z
 ---
 
 # Project State
@@ -7,52 +7,45 @@ updated: 2026-10-29T02:15:00Z
 ## Current Position
 
 **Milestone:** MVP
-**Phase:** 10 - Voice
+**Phase:** 11 - Proactive Intelligence
 **Status:** complete
 **Plan:** Complete
 
 ## Last Action
 
-- Phase 10 Voice Engine thoroughly integrated, empirically verified with 112 passing tests across smoke and Phases 1 through 10 (0 failures, 0 regressions), and live hardware audio tested:
-  - Diagnosed and resolved Windows microphone recording silence issue: legacy Windows MCI `winmm.dll` wavemapper returned digital zeros on Windows 11 with modern audio arrays and Bluetooth headsets.
-  - Implemented high-fidelity DirectShow hardware microphone capture in `NativeAudioRecorder` via FFmpeg, with intelligent device prioritization (detects Bluetooth headsets like CMF Buds 2, AirPods, and built-in Microphone Arrays).
-  - Added `calculateWavMetrics()` function measuring Root-Mean-Square (RMS) amplitude and peak percentage on 16-bit PCM WAV to differentiate active speech from muted silence.
-  - Added `/devices` and `/device <name>` interactive commands to `maaya voice` CLI and `--device` option to `maaya ask` for dynamic microphone switching.
-  - Integrated local GPU models (Kokoro-82M TTS and faster-whisper STT) via Docker Compose (`docker compose --profile local-voice up -d`) with NVIDIA RTX GPU reservation.
-  - Fixed Sarvam Saaras v4 STT language code normalization (`en` normalized to `en-IN`, with support for all Indian language codes and auto-detect).
-  - Enhanced `NativeAudioPlayer` with FFplay fast-start playback and immediate process termination upon user interruption (`s` key).
-- Created `@maaya/voice` package implementing high-performance, single-core voice operating companion:
-  - `packages/voice/src/types.ts`: Audio format, STT/TTS contracts, `VoiceEvent`, `VoiceSessionStatus`, and `VoiceConfirmationPrompt`.
-  - `packages/voice/src/registry.ts`: `VoiceRegistry` and `VoiceProviderRegistry` with config defaults and female-voice defaults.
-  - `packages/voice/src/chunker.ts`: `SentenceStreamingChunker` for sub-second TTFA, splitting tokens at punctuation boundaries, stripping markdown, and normalizing currencies (`₹` → `"rupees"`).
-  - `packages/voice/src/mock.ts`: `MockVoiceProvider` for deterministic offline testing and CI.
-  - `packages/voice/src/native-os.ts`: `NativeOsVoiceProvider` utilizing cross-platform OS speech engines (PowerShell System.Speech.Synthesis on Windows, `say` on macOS, `spd-say`/`espeak` on Linux) with female voice selection.
-  - `packages/voice/src/groq-whisper.ts`: `GroqWhisperSttProvider` with sub-300ms cloud speech-to-text.
-  - `packages/voice/src/cloud-tts.ts`: `CloudTtsProvider` for streaming cloud audio synthesis.
-  - `packages/voice/src/vad.ts`: `VoiceActivityDetector` and `AudioInputHandler` for energy-based speech detection.
-  - `packages/voice/src/playback.ts`: `AudioPlaybackController` handling queueing, active playback state, and instantaneous interruption.
-  - `packages/voice/src/interruption.ts`: `InterruptionCoordinator` capturing cut-off sentences and enriching corrections (`[Correction to in-flight statement: ...]`).
-  - `packages/voice/src/mode-switcher.ts`: `SpokenModeHandler` matching spoken mode commands and generating verbal confirmations.
-  - `packages/voice/src/note-capture.ts`: `SpokenNoteExtractor` extracting quick notes and writing directly to Phase 8 `InboxRepository`.
-  - `packages/voice/src/confirmation.ts`: `VoiceConfirmationManager` enforcing Phase 7 security confirmation gates.
-  - `packages/voice/src/briefing.ts`: `VoiceBriefingSynthesizer` generating prioritized spoken daily briefings.
-  - `packages/voice/src/corrections.ts`: `SpokenCorrectionHandler` parsing conversational corrections and updating `CommitmentRepository` and memory.
-  - `packages/voice/src/continuity.ts`: `SessionContinuityManager` providing bidirectional text-to-voice and voice-to-text session handoff.
-  - `packages/voice/src/adapter.ts`: `VoiceSessionAdapter` orchestrating STT/TTS with `MaayaCore`.
-- Created interactive `maaya voice` command center in `apps/cli`:
-  - `apps/cli/src/commands/voice.ts`: Full command center options (`--session`, `--mode`, `--provider`, `--briefing`).
-  - `apps/cli/src/ui/voice-view.ts`: Status bar, live terminal waveform visualizer, and keyboard shortcuts.
-- Added comprehensive automated test suite `tests/phase10-voice.test.mjs` verifying all DoD requirements.
-- Created specification document `docs/voice.md`.
-- Recorded architectural decision `D-017` in `DECISIONS.md`.
-- Updated `README.md` with voice command center documentation and usage instructions.
+- Phase 11 Proactive Intelligence thoroughly implemented, empirically verified with 19 passing tests across Phase 11 test suites and 135 passing tests overall (0 failures, 0 regressions):
+  - Created database migration `006_proactive_intelligence` adding `proactive_notification_log` with citable provenance and `proactive_config` with category mode scopes.
+  - Added user preferences and configuration helpers in `@maaya/config` enforcing strict OFF-by-default proactive monitoring, mode scoping, and quiet hours.
+  - Implemented `@maaya/monitoring` package:
+    - `ProactiveNotificationRepository`: Durable audit persistence, unread notification querying, delivery status tracking, and explainable provenance inspection.
+    - `RateLimiter`: Multi-tier spam prevention with in-batch deduplication, entity cooldown (`cooldownMinutes`, default 24h), hourly rate caps (`maxPerHour`, default 3), and quiet hours suppression.
+    - `ProactiveEngine`: Central runner evaluating registered detection rules against current system snapshot.
+    - `CommitmentDetectionRule`: Detects overdue commitments and approaching deadlines (<24h).
+    - `FinancialReceivableRule`: Permission-gated check (>30 days or >₹50,000 threshold) requiring `FINANCIAL` authorization from Phase 7 `PermissionEngine` and strictly isolating `work` mode.
+    - `TaskBlockerDetectionRule`: Identifies ready tasks whose dependencies completed and stalled active projects (>14 days inactive).
+    - `DecisionConflictDetectionRule`: Semantic contradiction monitor using trigram similarity and negation detection against persistent memories.
+    - `StudyFlashcardDetectionRule`: Spaced repetition due card alerts strictly mode-gated to `study` and requiring explicit user opt-in.
+    - `WeeklyDigestRule`: Scheduled weekly memory review digest reminder adhering to rate limits and cooldowns.
+    - `NotificationDispatcher`: Multi-channel formatting for CLI, clean spoken voice (no `*`, `**`, tables, or arrows), and scheduled digest.
+  - Integrated into CLI:
+    - `maaya proactive [status|on|off|enable|disable|scan|log]` command center.
+    - `maaya today`: Injects high-priority proactive warnings into daily briefing.
+    - `maaya status`: Reports proactive intelligence status and pending alert counts.
+  - Integrated into Voice:
+    - `VoiceSessionAdapter`: Queues proactive alerts and speaks them only at natural idle conversational pauses, never interrupting mid-turn.
+  - Authoring tests:
+    - `tests/phase11-wave1-monitoring.test.mjs`: Repository, config defaults, rate limiter (4 tests).
+    - `tests/phase11-wave2-rules.test.mjs`: All 5 detection rules, permissions, mode isolation (6 tests).
+    - `tests/phase11-wave3-integration.test.mjs`: Dispatcher, voice pause queueing, weekly digest (4 tests).
+    - `tests/phase11-proactive.test.mjs`: Canonical DoD validation suite (5 tests).
+  - Recorded architectural decision `D-022` in `DECISIONS.md`.
 
 ## Next Steps
 
-1. Start Phase 11: Proactive Intelligence (`prompts/phase-11-proactive-intelligence.md`).
-2. Run `node scripts/phase-status.mjs --require 10`.
-3. Run `node scripts/phase-status.mjs --start 11`.
-4. Switch to branch `phase/11-proactive-intelligence`.
+1. Start Phase 12: Operations: Backup, Export, Costs & Read-only Integrations (`prompts/phase-12-operations-integrations.md`).
+2. Run `node scripts/phase-status.mjs --require 11`.
+3. Run `node scripts/phase-status.mjs --start 12`.
+4. Switch to branch `phase/12-operations-integrations`.
 
 ## Active Decisions
 
@@ -71,6 +64,7 @@ updated: 2026-10-29T02:15:00Z
 | D-016 | Unified Terminal UI Rendering Engine, Mode-Aware "today" Briefing Synthesizer, Distinct MAAYA Insight Blocks, and Pre-Registered Future Phase Stubs | 2026-10-26 | Phase 9+ |
 | D-017 | Single-Core Voice Engine Architecture, Sentence Streaming Chunker for Sub-Second TTFA, Cross-Platform Female Voice Synthesis, Conversational Interruption Attribution, and Hard Voice Security Floors | 2026-10-27 | Phase 10+ |
 | D-018 | Integration of Sarvam AI Indic Speech (Saaras v4, Bulbul v4-flash) and Flagship Reasoning Model (sarvam-105b) | 2026-10-27 | Phase 10+ |
+| D-022 | Proactive Background Intelligence, Multi-Channel Delivery, and Explainable Audit Provenance | 2026-11-12 | Phase 11+ |
 
 ## Blockers
 
@@ -78,10 +72,10 @@ None.
 
 ## Concerns
 
-None. PostgreSQL 16 + pgvector is healthy on port 5434. 102/102 tests pass cleanly.
+None. PostgreSQL 16 + pgvector is healthy on port 5434. Full test suite passing cleanly.
 
 ## Session Context
 
-- Phases 0 through 10 are fully complete, tested, and verified.
-- Voice input (microphone capture via 16kHz PCM) and voice output (Sarvam Bulbul TTS + Native SoundPlayer) fully operational.
-- Repository is ready for Phase 11 (Proactive Intelligence).
+- Phases 0 through 11 are fully complete, tested, and verified.
+- Proactive intelligence running in work mode with opt-in controls, permission awareness, rate limiting, and multi-channel delivery.
+- Repository is ready for Phase 12 (Operations: Backup, Export, Costs & Integrations).

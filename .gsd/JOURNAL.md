@@ -308,5 +308,54 @@ None.
 
 ---
 
-*Last updated: 2026-10-27*
+## Session: 2026-11-12 23:55
+
+### Objective
+Execute, empirically verify, and complete Phase 11: Proactive Intelligence (`prompts/phase-11-proactive-intelligence.md`).
+
+### Accomplished
+- ✅ Created database migration `006_proactive_intelligence` adding `proactive_notification_log` with citable provenance and `proactive_config` with category mode scopes.
+- ✅ Added user preferences and configuration helpers in `@maaya/config` enforcing strict OFF-by-default proactive monitoring, mode scoping, and quiet hours.
+- ✅ Implemented `@maaya/monitoring` package:
+  - `ProactiveNotificationRepository`: Durable audit persistence, unread notification querying, delivery status tracking, and explainable provenance inspection.
+  - `RateLimiter`: Multi-tier spam prevention with in-batch deduplication, entity cooldown (`cooldownMinutes`, default 24h), hourly rate caps (`maxPerHour`, default 3), and quiet hours suppression.
+  - `ProactiveEngine`: Central runner evaluating registered detection rules against current system snapshot.
+  - `CommitmentDetectionRule`: Detects overdue commitments and approaching deadlines (<24h).
+  - `FinancialReceivableRule`: Permission-gated check (>30 days or >₹50,000 threshold) requiring `FINANCIAL` authorization from Phase 7 `PermissionEngine` and strictly isolating `work` mode.
+  - `TaskBlockerDetectionRule`: Identifies ready tasks whose dependencies completed and stalled active projects (>14 days inactive).
+  - `DecisionConflictDetectionRule`: Semantic contradiction monitor using trigram similarity and negation detection against persistent memories.
+  - `StudyFlashcardDetectionRule`: Spaced repetition due card alerts strictly mode-gated to `study` and requiring explicit user opt-in.
+  - `WeeklyDigestRule`: Scheduled weekly memory review digest reminder adhering to rate limits and cooldowns.
+  - `NotificationDispatcher`: Multi-channel formatting for CLI, clean spoken voice (no `*`, `**`, tables, or arrows), and scheduled digest.
+- ✅ Integrated into CLI:
+  - `maaya proactive [status|on|off|enable|disable|scan|log]` command center.
+  - `maaya today`: Injects high-priority proactive warnings into daily briefing.
+  - `maaya status`: Reports proactive intelligence status and pending alert counts.
+- ✅ Integrated into Voice:
+  - `VoiceSessionAdapter`: Queues proactive alerts and speaks them only at natural idle conversational pauses, never interrupting mid-turn.
+- ✅ Created comprehensive automated test suites:
+  - `tests/phase11-wave1-monitoring.test.mjs`: Repository, config defaults, rate limiter (4 tests).
+  - `tests/phase11-wave2-rules.test.mjs`: All 5 detection rules, permissions, mode isolation (6 tests).
+  - `tests/phase11-wave3-integration.test.mjs`: Dispatcher, voice pause queueing, weekly digest (4 tests).
+  - `tests/phase11-proactive.test.mjs`: Canonical DoD validation suite (5 tests).
+- ✅ Recorded architectural decision `D-022` in `DECISIONS.md`.
+- ✅ Delivered conventional commits pushed to branch `phase/11-proactive-intelligence`.
+
+### Verification
+- [x] `npm test`: 135/135 tests pass across all phases (0 failures, 0 regressions).
+- [x] `npm run typecheck`: 0 errors.
+- [x] `npm run lint`: 0 errors.
+- [x] `node scripts/phase-status.mjs --require 11`: Verified all phases 0..11 complete and verified.
+- [x] Live CLI verification of `maaya proactive status`, `scan`, `enable`, `disable`, and `today`.
+
+### Blockers Encountered
+None.
+
+### Handoff Notes
+- Phases 0 through 11 are complete, empirically verified, and tagged.
+- Next phase is Phase 12: Operations, Backup & Integrations (`prompts/phase-12-operations-integrations.md`).
+
+---
+
+*Last updated: 2026-11-12*
 

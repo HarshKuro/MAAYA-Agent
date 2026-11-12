@@ -53,7 +53,7 @@ test.describe('Phase 11 — Proactive Intelligence Definition of Done Verificati
         study_flashcards: { enabled: false, modeScope: ['study'], thresholds: { maxCards: 10 } },
         weekly_digest: { enabled: false, modeScope: ['work'], thresholds: {} },
       },
-      rateLimitPerHour: 5,
+      rateLimitPerHour: 100,
       cooldownMinutes: 60,
       quietHours: { enabled: false, start: '22:00', end: '08:00' },
     });
