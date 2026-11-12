@@ -77,6 +77,7 @@ import {
   stubs,
 } from './commands/stubs.js';
 import { runVoiceCommand } from './commands/voice.js';
+import { handleProactiveCommand } from './commands/proactive.js';
 
 // Robustly load environment variables across local, global npm link, and home directory
 loadMaayaEnv();
@@ -1609,6 +1610,19 @@ obsidianCmd
       console.log('═'.repeat(75) + '\n');
     } catch (err: any) {
       console.error(`\n❌ Status query failed: ${err.message}\n`);
+    } finally {
+      await closePool();
+    }
+  });
+
+const proactiveCmd = program
+  .command('proactive [action] [target]')
+  .description('Proactive Intelligence and background monitoring manager (status, on, off, enable, disable, scan, log)')
+  .action(async (action, target) => {
+    try {
+      await handleProactiveCommand(action, target, getPool());
+    } catch (err: any) {
+      console.error(`\n❌ Proactive error: ${err.message}\n`);
     } finally {
       await closePool();
     }
