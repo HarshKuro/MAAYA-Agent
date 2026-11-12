@@ -29,8 +29,8 @@ export class StudyCardRepository {
 
     const sql = `
       INSERT INTO study_cards (
-        id, subject_id, front, back, easiness_factor, interval_days, repetitions, due_date, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
+        id, subject_id, prompt, answer, ease_factor, interval_days, repetitions, due_at, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
       RETURNING *
     `;
 
@@ -55,7 +55,7 @@ export class StudyCardRepository {
   }
 
   async getDueCards(subjectId?: string, limit: number = 50): Promise<StudyCard[]> {
-    const conditions = ['due_date <= NOW()'];
+    const conditions = ['due_at <= NOW()'];
     const values: any[] = [];
     let idx = 1;
 
@@ -69,7 +69,7 @@ export class StudyCardRepository {
     const sql = `
       SELECT * FROM study_cards
       WHERE ${conditions.join(' AND ')}
-      ORDER BY due_date ASC
+      ORDER BY due_at ASC
       LIMIT $${idx}
     `;
 
@@ -85,7 +85,7 @@ export class StudyCardRepository {
 
   /**
    * Applies the user's review quality rating (0..5) using SM-2,
-   * updates the card's interval, repetitions, EF, and next due_date in the database.
+   * updates the card's interval, repetitions, EF, and next due_at in the database.
    */
   async recordReview(cardId: string, rating: number, now: Date = new Date()): Promise<StudyCard> {
     const card = await this.getCard(cardId);
@@ -105,11 +105,11 @@ export class StudyCardRepository {
 
     const sql = `
       UPDATE study_cards
-      SET easiness_factor = $1,
+      SET ease_factor = $1,
           interval_days = $2,
           repetitions = $3,
-          due_date = $4,
-          updated_at = NOW()
+          due_at = $4,
+          last_reviewed_at = NOW()
       WHERE id = $5
       RETURNING *
     `;
@@ -134,14 +134,14 @@ export class StudyCardRepository {
     return {
       id: row.id,
       subjectId: row.subject_id,
-      front: row.front,
-      back: row.back,
-      easinessFactor: Number(row.easiness_factor),
-      intervalDays: Number(row.interval_days),
-      repetitions: Number(row.repetitions),
-      dueDate: new Date(row.due_date),
+      front: row.prompt || row.front,
+      back: row.answer || row.back,
+      easinessFactor: Number(row.ease_factor || row.easiness_factor || 2.5),
+      intervalDays: Number(row.interval_days || 1),
+      repetitions: Number(row.repetitions || 0),
+      dueDate: new Date(row.due_at || row.due_date),
       createdAt: new Date(row.created_at),
-      updatedAt: new Date(row.updated_at),
+      updatedAt: new Date(row.last_reviewed_at || row.updated_at || row.created_at),
     };
   }
 }

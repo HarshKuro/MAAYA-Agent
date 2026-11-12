@@ -34,16 +34,19 @@ export class FinancialReceivableRule implements BaseDetectionRule {
     }
 
     // 2. Permission Engine Authorization Gate (Phase 7 integration)
-    if (context.permissionEngine && context.permissionEngine instanceof PermissionEngine) {
-      const evaluation = context.permissionEngine.evaluate({
-        toolName: 'business.finance.scan',
-        permissionClasses: ['FINANCIAL'],
-        riskLevel: 'medium',
-        activeMode: context.mode,
-      });
+    if (context.permissionEngine) {
+      const pe = context.permissionEngine as any;
+      if (typeof pe.evaluate === 'function') {
+        const evaluation = pe.evaluate({
+          toolName: 'business.finance.scan',
+          permissionClasses: ['FINANCIAL'],
+          riskLevel: 'medium',
+          activeMode: context.mode,
+        });
 
-      if (!evaluation.allowed) {
-        return { triggered: false, notifications: [] };
+        if (!evaluation.allowed || evaluation.policyAction === 'DENIED') {
+          return { triggered: false, notifications: [] };
+        }
       }
     }
 

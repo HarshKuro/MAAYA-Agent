@@ -189,6 +189,16 @@ export class PermissionEngine {
       }
     }
 
+    if (policyAction === 'DENIED') {
+      return {
+        allowed: false,
+        policyAction: 'DENIED',
+        requiresConfirmation: false,
+        isHardFloor: false,
+        reason: `Operation '${toolName}' is DENIED by configured security policy.`,
+      };
+    }
+
     const requiresConfirmation = policyAction === 'ASK' || policyAction === 'ALWAYS_ASK';
 
     return {

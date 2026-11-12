@@ -63,17 +63,18 @@ export class TaskBlockerDetectionRule implements BaseDetectionRule {
     }
 
     // 2. Detect stalled active projects (no activity for > stalledProjectDays with pending tasks)
+    const cutoffDate = new Date(now.getTime() - stalledProjectDays * 24 * 60 * 60 * 1000);
     const stalledProjectsQuery = `
       SELECT p.id, p.name, p.status, p.updated_at,
              COUNT(t.id) as pending_task_count
       FROM projects p
       JOIN tasks t ON t.project_id = p.id AND t.status IN ('todo', 'in_progress', 'blocked')
       WHERE p.status IN ('active', 'in_progress', 'planning')
-        AND p.updated_at < $1 - ($2 || ' days')::interval
+        AND p.updated_at < $1
       GROUP BY p.id, p.name, p.status, p.updated_at
       ORDER BY p.updated_at ASC;
     `;
-    const stalledRes = await this.pool.query(stalledProjectsQuery, [now, stalledProjectDays]);
+    const stalledRes = await this.pool.query(stalledProjectsQuery, [cutoffDate]);
 
     for (const row of stalledRes.rows) {
       const updatedAt = new Date(row.updated_at);
