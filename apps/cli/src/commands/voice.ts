@@ -353,6 +353,7 @@ async function runInteractiveVoiceLoop(
             const cleanDisplay = SentenceStreamingChunker.cleanForSpeech(response);
             console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${cleanDisplay}`);
             await adapter.waitForPlayback();
+            await adapter.deliverQueuedAlerts();
           }
         } catch (recErr: any) {
           console.error(colors.red(`\n❌ Microphone recording error: ${recErr.message}`));
@@ -366,6 +367,7 @@ async function runInteractiveVoiceLoop(
       const cleanDisplay = SentenceStreamingChunker.cleanForSpeech(response);
       console.log(`\n${colors.bold(colors.magenta('MAAYA (Spoken):'))} ${cleanDisplay}`);
       await adapter.waitForPlayback();
+      await adapter.deliverQueuedAlerts();
     }
   } finally {
     rl.close();

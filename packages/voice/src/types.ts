@@ -112,6 +112,8 @@ export type VoiceEventType =
   | 'confirmation_resolved'
   | 'briefing_generated'
   | 'correction_applied'
+  | 'proactive_queued'
+  | 'proactive_delivered'
   | 'error';
 
 export interface VoiceEvent {

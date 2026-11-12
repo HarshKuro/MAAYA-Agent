@@ -54,6 +54,7 @@ export class VoiceSessionAdapter extends EventEmitter {
   private metricsProvider?: VoiceSessionAdapterOptions['operationalMetricsProvider'];
   private briefingDataProvider?: VoiceSessionAdapterOptions['briefingDataProvider'];
   private correctionHandler: SpokenCorrectionHandler;
+  private proactiveAlertQueue: string[] = [];
 
   constructor(options: VoiceSessionAdapterOptions) {
     super();
@@ -93,6 +94,43 @@ export class VoiceSessionAdapter extends EventEmitter {
 
   public getSessionId(): string {
     return this.session.id;
+  }
+
+  /**
+   * Queues a proactive intelligence alert to be spoken at the next natural conversational pause.
+   * Does NOT interrupt active speech mid-turn.
+   */
+  public queueProactiveAlert(alertMessage: string): void {
+    if (alertMessage && alertMessage.trim()) {
+      this.proactiveAlertQueue.push(alertMessage.trim());
+      this.emitVoiceEvent('proactive_queued', { alertMessage: alertMessage.trim() });
+    }
+  }
+
+  /**
+   * Returns all currently queued proactive alerts waiting for delivery.
+   */
+  public getQueuedProactiveAlerts(): string[] {
+    return [...this.proactiveAlertQueue];
+  }
+
+  /**
+   * Checks and delivers queued proactive alerts at a natural pause when the session is idle.
+   */
+  public async deliverQueuedAlerts(): Promise<string | null> {
+    if (this.proactiveAlertQueue.length === 0) return null;
+    if (this.status !== 'idle' || this.playback.getIsPlaying()) {
+      // Do not interrupt active speaking turn
+      return null;
+    }
+
+    const alertsToDeliver = [...this.proactiveAlertQueue];
+    this.proactiveAlertQueue = [];
+
+    const joinedSpeech = alertsToDeliver.join(' ');
+    this.emitVoiceEvent('proactive_delivered', { alerts: alertsToDeliver, spokenText: joinedSpeech });
+    await this.speakDirectly(joinedSpeech);
+    return joinedSpeech;
   }
 
   public getMode(): Mode {
