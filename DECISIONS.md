@@ -252,6 +252,40 @@ Format:
 - Why: Eliminates silent failures in global CLI runs, prevents speech playback from being muted after interruption, and ensures natural voice capture from the laptop mic without requiring manual configuration.
 - Alternatives considered: Forcing user to set Windows environment variables manually (poor UX and security risk); assuming earbuds are always worn when paired (causes failure whenever earbuds are on desk).
 
+---
+
+## D-022 — Proactive Background Intelligence, Multi-Channel Delivery, and Explainable Audit Provenance
+- Date: 2026-11-12   - Phase: 11 / Proactive Intelligence   - Status: accepted
+- Decision: Implemented `@maaya/monitoring` package providing asynchronous, background evaluation of business, memory, task, and study entities with strict opt-in controls, permission awareness, rate limiting, and multi-channel delivery:
+  1. Opt-In & Mode-Gating Architecture:
+     - Global proactive monitoring is strictly `OFF` by default (`enabled: false`).
+     - Monitoring is mode-gated: running by default exclusively in `work` mode.
+     - `personal` and `study` modes disallow business monitoring; study flashcards require explicit per-feature opt-in (`setCategoryEnabled('study_flashcards', true, ['study'])`).
+     - Weekly memory digest (Phase 8 review) is scheduled as an opt-in reminder obeying rate limits and cooldowns.
+  2. Security & Permission Awareness (Phase 7 Integration):
+     - The financial receivable monitor (`FinancialReceivableRule`) requires authorization from `PermissionEngine` (`FINANCIAL` permission class). In `personal` mode or when financial access is denied, financial scanning is completely suppressed.
+  3. Rule Engine & Semantic Contradiction Detection:
+     - Implemented detection rules for:
+       - Overdue commitments and approaching deadlines (<24h).
+       - Overdue client receivables (>30 days or >₹50,000 threshold).
+       - Unblocked tasks whose dependencies are resolved, and stalled active projects (>14 days without activity).
+       - Conflicting decisions using hybrid semantic search and negation/opposition detection against the `memories` table.
+       - Due spaced repetition flashcards in study mode.
+       - Weekly memory review digest reminder.
+  4. Anti-Spam Rate Limiting & Cooldown Protection:
+     - Three-tier anti-spam architecture:
+       1. In-batch candidate deduplication.
+       2. Entity-level cooldown (`cooldownMinutes`, default 24h) preventing repeated alerts for the same commitment/receivable/task unless priority escalates to urgent.
+       3. Global hourly rate limit (`maxPerHour`, default 3) and quiet hours suppression (22:00 to 08:00) for non-urgent notifications.
+  5. Multi-Channel Non-Disruptive Delivery:
+     - `NotificationDispatcher`: Formats alerts specifically per channel.
+     - Terminal CLI: Box-framed alert cards with evidence citations and priority tags integrated into `maaya today`, `maaya status`, and `maaya proactive`.
+     - Spoken Voice: Natural lecture prose with strict clean-speech constraints (no bold/italic asterisks, tables, or arrows). Queued in `VoiceSessionAdapter` for delivery strictly during natural conversational pauses when the engine is idle, never interrupting active user turns.
+  6. Durable Audit Provenance (Phase 3 Pattern):
+     - Every firing is persisted to PostgreSQL `proactive_notification_log` with `rule_id`, `category`, `evidence_type`, `evidence_id`, `active_mode`, `priority`, and `delivery_channel`, inspectable via `maaya proactive log <id>` or `repo.inspectProvenance()`.
+- Why: Transforms MAAYA into an attentive operating companion that notices meaningful operational risks on its own without becoming a spam source, while upholding strict privacy, security, and mode boundaries.
+- Alternatives considered: Polling cron daemon in separate process (rejected for MVP simplicity; heartbeat and lazy evaluation on session start/status/voice turns provide immediate zero-latency feedback without extra system resource overhead); unthrottled notifications (rejected because notification floods destroy user trust).
+
 
 
 
