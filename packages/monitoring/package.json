@@ -1,0 +1,21 @@
+{
+  "name": "@maaya/monitoring",
+  "version": "0.1.0",
+  "description": "MAAYA Proactive Intelligence and Background Monitoring Engine",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@maaya/business": "*",
+    "@maaya/config": "*",
+    "@maaya/core": "*",
+    "@maaya/memory": "*",
+    "@maaya/rag": "*",
+    "@maaya/security": "*",
+    "@maaya/study": "*",
+    "pg": "^8.12.0"
+  }
+}
