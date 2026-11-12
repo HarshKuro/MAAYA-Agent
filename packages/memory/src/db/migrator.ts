@@ -4,6 +4,7 @@ import * as m002 from './migrations/002_knowledge_base.js';
 import * as m003 from './migrations/003_business_os.js';
 import * as m004 from './migrations/004_tool_audit_log.js';
 import * as m005 from './migrations/005_phase8_modes_capture_obsidian_study.js';
+import * as m006 from './migrations/006_proactive_intelligence.js';
 
 export interface Migration {
   version: string;
@@ -42,6 +43,11 @@ export const MIGRATIONS: Migration[] = [
     version: m005.version,
     up: m005.up,
     down: m005.down,
+  },
+  {
+    version: m006.version,
+    up: m006.up,
+    down: m006.down,
   },
 ];
 
