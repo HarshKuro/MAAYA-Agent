@@ -8,3 +8,4 @@ export * from './rules/financials.js';
 export * from './rules/tasks.js';
 export * from './rules/decisions.js';
 export * from './rules/study.js';
+export * from './rules/digest.js';
