@@ -137,3 +137,4 @@ export class NotificationDispatcher {
     return lines.join('\n');
   }
 }
+

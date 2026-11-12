@@ -88,3 +88,4 @@ export interface ProactiveScanSummary {
   persistedCount: number;
   notifications: ProactiveNotification[];
 }
+

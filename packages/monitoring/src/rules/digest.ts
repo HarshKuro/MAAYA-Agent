@@ -74,3 +74,4 @@ export class WeeklyDigestRule implements BaseDetectionRule {
     return Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
   }
 }
+

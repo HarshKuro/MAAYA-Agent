@@ -195,3 +195,4 @@ test.describe('Phase 11 — Wave 1: Monitoring Repository, Config & Rate Limiter
     assert.strictEqual(decisionRateLimited.reason, 'rate_limit_exceeded');
   });
 });
+

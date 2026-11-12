@@ -36,3 +36,4 @@ export const down = `
 DROP TABLE IF EXISTS proactive_config;
 DROP TABLE IF EXISTS proactive_notification_log;
 `;
+

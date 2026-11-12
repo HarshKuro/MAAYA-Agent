@@ -163,3 +163,4 @@ test.describe('Phase 11 — Wave 3: Dispatcher, Voice Queueing & Weekly Digest T
     assert.strictEqual(isCategoryEnabledForMode('commitments', 'work'), true, 'Commitments must remain enabled');
   });
 });
+

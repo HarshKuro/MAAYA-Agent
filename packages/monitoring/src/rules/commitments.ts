@@ -91,3 +91,4 @@ export class CommitmentDetectionRule implements BaseDetectionRule {
     };
   }
 }
+

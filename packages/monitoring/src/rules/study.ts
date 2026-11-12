@@ -57,3 +57,4 @@ export class StudyFlashcardDetectionRule implements BaseDetectionRule {
     };
   }
 }
+
