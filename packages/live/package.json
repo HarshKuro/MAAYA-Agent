@@ -1,0 +1,14 @@
+{
+  "name": "@maaya/live",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "dependencies": {
+    "@maaya/computer": "*",
+    "@maaya/planner": "*",
+    "@maaya/screen": "*",
+    "@maaya/security": "*",
+    "@maaya/voice": "*"
+  }
+}
