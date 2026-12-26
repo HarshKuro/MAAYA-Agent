@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -p packages/config/tsconfig.json && tsc -p packages/core/tsconfig.json && tsc -p packages/models/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/rag/tsconfig.json && tsc -p packages/agent/tsconfig.json && tsc -p packages/business/tsconfig.json && tsc -p packages/security/tsconfig.json && tsc -p packages/tools/tsconfig.json && tsc -p packages/capture/tsconfig.json && tsc -p packages/study/tsconfig.json && tsc -p packages/obsidian/tsconfig.json && tsc -p packages/monitoring/tsconfig.json && tsc -p packages/voice/tsconfig.json && tsc -p apps/cli/tsconfig.json",
+    "build": "tsc -p packages/config/tsconfig.json && tsc -p packages/core/tsconfig.json && tsc -p packages/models/tsconfig.json && tsc -p packages/memory/tsconfig.json && tsc -p packages/rag/tsconfig.json && tsc -p packages/agent/tsconfig.json && tsc -p packages/business/tsconfig.json && tsc -p packages/security/tsconfig.json && tsc -p packages/computer/tsconfig.json && tsc -p packages/tools/tsconfig.json && tsc -p packages/capture/tsconfig.json && tsc -p packages/study/tsconfig.json && tsc -p packages/obsidian/tsconfig.json && tsc -p packages/monitoring/tsconfig.json && tsc -p packages/voice/tsconfig.json && tsc -p apps/cli/tsconfig.json",
     "dev": "node apps/cli/dist/index.js",
     "maaya": "node apps/cli/dist/index.js",
     "test": "node --test --test-concurrency=1 tests/**/*.test.js tests/**/*.test.mjs",
