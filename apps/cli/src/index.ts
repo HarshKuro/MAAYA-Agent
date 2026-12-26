@@ -78,6 +78,7 @@ import {
 } from './commands/stubs.js';
 import { runVoiceCommand } from './commands/voice.js';
 import { handleProactiveCommand } from './commands/proactive.js';
+import { registerComputerCommands, runOnboardingSetup, printProviderCosts } from './commands/computer.js';
 
 // Robustly load environment variables across local, global npm link, and home directory
 loadMaayaEnv();
@@ -564,9 +565,10 @@ program
 
 program
   .command('setup')
-  .description('Interactive onboarding and configuration wizard (Phase 14)')
-  .action(() => {
-    console.log(formatStubMessage(stubs.setup));
+  .description('Interactive onboarding and configuration wizard with dry-run verification')
+  .option('--model <spec>', 'Model spec (vendor:model, default demo)', 'demo')
+  .action(async (opts) => {
+    await runOnboardingSetup(opts.model);
   });
 
 program
@@ -592,10 +594,13 @@ program
 
 program
   .command('costs')
-  .description('Token usage and provider cost analytics dashboard (Phase 12)')
-  .action(() => {
-    console.log(formatStubMessage(stubs.costs));
+  .description('Token usage and per-provider cost analytics')
+  .action(async () => {
+    await printProviderCosts(registry);
   });
+
+// Register Freefall full-parity computer control, server, MCP, notes, replay, bench & companion commands
+registerComputerCommands(program, { core, registry, permissionEngine });
 
 // ==========================================
 // Memory Subcommands (Phase 3)
