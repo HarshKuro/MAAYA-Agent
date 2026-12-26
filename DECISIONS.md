@@ -289,3 +289,13 @@ Format:
 
 
 
+
+## D-023 — Full Freefall Feature Parity via Native TypeScript Adapters in MAAYA Monorepo
+- Date: 2026-12-26   - Phase: Voice, Screen & Computer Control (Ahead of Phase 12)   - Status: accepted
+- Decision: Integrate every Freefall capability (line-command grammar, instant commands, Windows computer control, 4 control modes, safety gate, Esc-twice killswitch, egress consent, change-gated multi-monitor screen capture, UIA element targeting, fast decision engine, streaming planner loop, task queue & routines, full model provider suite & keyless demo provider, local loopback Whisper STT, full-duplex Live mode, pointer lane, per-app notes, six-clocks telemetry/replay/bench, local Brain WebSocket server, MCP server, and Windows Companion UI) directly into MAAYA's TypeScript monorepo as modular packages (`@maaya/computer`, `@maaya/screen`, `@maaya/planner`, `@maaya/live`, `@maaya/telemetry`, `@maaya/server`, `@maaya/companion`, plus extensions to `@maaya/security`, `@maaya/models`, `@maaya/voice`, and `apps/cli`).
+- Architecture invariants:
+  1. MAAYA Core (`MaayaCore`) remains the single brain; voice, screen, planner, live, and computer control are adapters—never a second independent agent.
+  2. All computer-use actions flow through MAAYA's unified `PermissionEngine` + `SafetyGate`, defaulting to `dry-run` until explicitly enabled.
+  3. Native Windows execution uses Win32/UIA/GDI+ without requiring a separate Python or Rust runtime; Freefall MIT attribution is recorded in `THIRD_PARTY_NOTICES.md`.
+- Why: Delivers lowest latency (~1ms instant commands), single-codebase maintainability, unified security/mode boundaries, and reliable Windows-first execution on Node 24.
+- Alternatives considered: Calling Freefall as an external Python/Rust service (rejected due to split brain, Python 3.14 wheel incompatibility, missing Rust toolchain on host, and preview-only Windows client).
