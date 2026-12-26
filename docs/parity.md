@@ -4,12 +4,12 @@ Every feature in Freefall plus MAAYA's own brain features is tracked here. A row
 
 | ID | Feature | Freefall Source | Platform | Strategy | Target Branch | Status |
 |----|---------|-----------------|----------|----------|---------------|--------|
-| F01 | Line-command grammar & streaming parser (`<think>` strip, smart quotes, bullets, aliases) | `commands.py` | Cross-platform | Port | `ff/02-command-grammar` | PENDING |
-| F02 | Drawing grammar (`box`, `circle`, `ellipse`, `line`, `arrow`, `stroke`, `step`, `label`, `card`, `text`, `pen`, `marker`, `erase`, `clear`, `answer`, `ink`) | `draw.py` | Cross-platform | Port | `ff/02-command-grammar` | PENDING |
-| F03 | Accessibility element table & `#N` reference resolution | `elements.py`, `commands.py` | Windows/Cross | Port | `ff/02-command-grammar` | PENDING |
-| F04 | Instant commands (~1ms no-LLM: scroll, tabs, zoom, press, click, type, open, "again"/"a little more") | `instant.py` | Cross-platform | Port | `ff/02-command-grammar` | PENDING |
-| F05 | Key normalization, combo parser & platform modifier mapping (`ctrl` on Win/Linux, `cmd` on macOS) | `act/keys.py`, `act/mapping.py` | Cross-platform | Port | `ff/02-command-grammar` | PENDING |
-| F06 | Safe URL/link & open-target validation + typed-text memory | `open_links.py`, `typed_text.py` | Cross-platform | Port | `ff/02-command-grammar` | PENDING |
+| F01 | Line-command grammar & streaming parser (`<think>` strip, smart quotes, bullets, aliases) | `commands.py` | Cross-platform | Port | `ff/02-command-grammar` | DONE (`tests/computer-grammar.test.mjs`) |
+| F02 | Drawing grammar (`box`, `circle`, `ellipse`, `line`, `arrow`, `stroke`, `step`, `label`, `card`, `text`, `pen`, `marker`, `erase`, `clear`, `answer`, `ink`) | `draw.py` | Cross-platform | Port | `ff/02-command-grammar` | DONE (`tests/computer-grammar.test.mjs`) |
+| F03 | Accessibility element table & `#N` reference resolution | `elements.py`, `commands.py` | Windows/Cross | Port | `ff/02-command-grammar` | DONE (`tests/computer-grammar.test.mjs`) |
+| F04 | Instant commands (~1ms no-LLM: scroll, tabs, zoom, press, click, type, open, "again"/"a little more") | `instant.py` | Cross-platform | Port | `ff/02-command-grammar` | DONE (`tests/computer-grammar.test.mjs`) |
+| F05 | Key normalization, combo parser & platform modifier mapping (`ctrl` on Win/Linux, `cmd` on macOS) | `act/keys.py`, `act/mapping.py` | Cross-platform | Port | `ff/02-command-grammar` | DONE (`tests/computer-grammar.test.mjs`) |
+| F06 | Safe URL/link & open-target validation + typed-text memory | `open_links.py`, `typed_text.py` | Cross-platform | Port | `ff/02-command-grammar` | DONE (`tests/computer-grammar.test.mjs`) |
 | F07 | Windows native `ComputerController` (Win32 `SendInput`, mouse, keyboard, open app, clipboard crop) | `act/executor.py`, `act/windows.py` | Windows | Rewrite | `ff/03-computer-control` | PENDING |
 | F08 | 4 Control modes: `dry-run` (default), `background`, `drive`, `guide` (show-only, never clicks) | `act/executor.py`, `protocol/v1` | Windows/Cross | Port | `ff/03-computer-control` | PENDING |
 | F09 | Action verification from real screen/app state (never trust model self-report) | `brain/settle.py`, `act/focus.py` | Windows/Cross | Port | `ff/03-computer-control` | PENDING |
