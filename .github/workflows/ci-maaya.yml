@@ -1,0 +1,39 @@
+name: MAAYA Cross-Platform CI
+
+on:
+  push:
+    branches: [main, 'ff/**']
+  pull_request:
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Run unit, safety, planner, voice, live, server & hardening tests
+        run: >
+          node --test
+          tests/computer-grammar.test.mjs
+          tests/computer-control.test.mjs
+          tests/safety-privacy.test.mjs
+          tests/screen-capture.test.mjs
+          tests/planner-decisions.test.mjs
+          tests/providers-catalog.test.mjs
+          tests/voice-pipeline.test.mjs
+          tests/live-and-extras.test.mjs
+          tests/server-mcp-telemetry.test.mjs
+          tests/companion-and-cli.test.mjs
+          tests/hardening-parity.test.mjs
+      - name: Generate SHA256SUMS and SPDX SBOM
+        run: node scripts/generate-release-manifest.mjs
