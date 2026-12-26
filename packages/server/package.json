@@ -1,0 +1,15 @@
+{
+  "name": "@maaya/server",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "dependencies": {
+    "@maaya/computer": "*",
+    "@maaya/live": "*",
+    "@maaya/planner": "*",
+    "@maaya/screen": "*",
+    "@maaya/security": "*",
+    "@maaya/telemetry": "*"
+  }
+}
