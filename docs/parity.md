@@ -19,10 +19,10 @@ Every feature in Freefall plus MAAYA's own brain features is tracked here. A row
 | F13 | Egress disclosure & explicit consent gate (nothing sent before consent) | `safety/egress.py`, `clients/core/src/consent.rs` | Cross-platform | Port | `ff/04-safety-privacy` | DONE (`tests/safety-privacy.test.mjs`) |
 | F14 | Privacy & redaction: password-field/manager blocking, untrusted screen-text prompt-injection defense, mode isolation | `privacy.py`, `redact.py`, `safety/permission_prompts.py` | Cross-platform | Port | `ff/04-safety-privacy` | DONE (`tests/safety-privacy.test.mjs`) |
 | F15 | Loopback-only binding (`127.0.0.1`) with bearer token & HMAC owner proof | `server/`, `protocol/v1` | Cross-platform | Port | `ff/04-safety-privacy` | DONE (`tests/safety-privacy.test.mjs`) |
-| F16 | Continuous change-gated, timestamped screen capture (`ChangeGate`, `FrameRing`) | `capture/capturer.py`, `capture/gate.py`, `capture/ring.py` | Windows/Cross | Rewrite | `ff/05-screen-capture` | PENDING |
-| F17 | Multi-monitor & DPI-aware display discovery | `capture/displays_win.py` | Windows | Rewrite | `ff/05-screen-capture` | PENDING |
-| F18 | App exclusion (`--exclude-app`) & Private single-app capture mode (`--private`) | `capture/`, `privacy.py` | Windows/Cross | Port | `ff/05-screen-capture` | PENDING |
-| F19 | Windows UIA accessibility tree inspection & pre-action re-check | `act/ax.py`, `clients/windows/src/uia.rs` | Windows | Rewrite | `ff/05-screen-capture` | PENDING |
+| F16 | Continuous change-gated, timestamped screen capture (`ChangeGate`, `FrameRing`) | `capture/capturer.py`, `capture/gate.py`, `capture/ring.py` | Windows/Cross | Rewrite | `ff/05-screen-capture` | DONE (`tests/screen-capture.test.mjs`) |
+| F17 | Multi-monitor & DPI-aware display discovery | `capture/displays_win.py` | Windows | Rewrite | `ff/05-screen-capture` | DONE (`tests/screen-capture.test.mjs`) |
+| F18 | App exclusion (`--exclude-app`) & Private single-app capture mode (`--private`) | `capture/`, `privacy.py` | Windows/Cross | Port | `ff/05-screen-capture` | DONE (`tests/screen-capture.test.mjs`) |
+| F19 | Windows UIA accessibility tree inspection & pre-action re-check | `act/ax.py`, `clients/windows/src/uia.rs` | Windows | Rewrite | `ff/05-screen-capture` | DONE (`tests/screen-capture.test.mjs`) |
 | F20 | Fast Decision Engine (`is_for_me`, `is_done`, `is_risky`, `is_stale`: local heuristic, structured, OpenAI, Gemini, fake) | `decide/*.py` | Cross-platform | Port | `ff/06-planner-decisions` | PENDING |
 | F21 | Streaming Planner Loop (line-by-line execution as tokens arrive, `StreamGuard`, `SettleDetector`) | `brain/loop.py`, `brain/prompt.py`, `brain/settle.py`, `brain/stream_guard.py` | Cross-platform | Port | `ff/06-planner-decisions` | PENDING |
 | F22 | Task Queue & Saved Routines (`task add/activate/dismiss/done`, `routines`) | `tasks/queue.py`, `tasks/routines.py` | Cross-platform | Port | `ff/06-planner-decisions` | PENDING |
