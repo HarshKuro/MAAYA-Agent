@@ -7,6 +7,12 @@ import { GroqAdapter } from './adapters/groq.js';
 import { OpenAICompatibleAdapter } from './adapters/openai-compatible.js';
 import { SarvamAdapter } from './adapters/sarvam.js';
 import { MockModelProvider } from './adapters/mock.js';
+import { AnthropicAdapter } from './adapters/anthropic.js';
+import { GeminiAdapter, GeminiComputerUseAdapter } from './adapters/gemini.js';
+import { OpenAIResponsesAdapter } from './adapters/openai-responses.js';
+import { DeepSeekAdapter, VercelGatewayAdapter } from './adapters/deepseek.js';
+import { DemoModelAdapter } from './adapters/demo.js';
+import { parseModelSpec } from './catalog.js';
 
 
 export class ModelProviderRegistry {
@@ -99,7 +105,90 @@ export class ModelProviderRegistry {
       );
     }
 
-    // 7. Mock
+    // 7. Anthropic
+    const anthropicKey = (config as any).anthropicApiKey || process.env.ANTHROPIC_API_KEY;
+    if (anthropicKey) {
+      this.register(
+        new AnthropicAdapter({
+          apiKey: anthropicKey,
+          usageRecorder: this.usageRecorder,
+          costCalculator: this.costCalculator,
+          networkMode: this.networkMode,
+        })
+      );
+    }
+
+    // 8. Gemini & Gemini Computer Use
+    const geminiKey = (config as any).geminiApiKey || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    if (geminiKey) {
+      this.register(
+        new GeminiAdapter({
+          apiKey: geminiKey,
+          usageRecorder: this.usageRecorder,
+          costCalculator: this.costCalculator,
+          networkMode: this.networkMode,
+        })
+      );
+      this.register(
+        new GeminiComputerUseAdapter({
+          apiKey: geminiKey,
+          usageRecorder: this.usageRecorder,
+          costCalculator: this.costCalculator,
+          networkMode: this.networkMode,
+        })
+      );
+    }
+
+    // 9. OpenAI Responses
+    const openaiKey = (config as any).openaiApiKey || process.env.OPENAI_API_KEY;
+    if (openaiKey) {
+      this.register(
+        new OpenAIResponsesAdapter({
+          apiKey: openaiKey,
+          usageRecorder: this.usageRecorder,
+          costCalculator: this.costCalculator,
+          networkMode: this.networkMode,
+        })
+      );
+    }
+
+    // 10. DeepSeek
+    const deepseekKey = (config as any).deepseekApiKey || process.env.DEEPSEEK_API_KEY;
+    if (deepseekKey) {
+      this.register(
+        new DeepSeekAdapter({
+          apiKey: deepseekKey,
+          usageRecorder: this.usageRecorder,
+          costCalculator: this.costCalculator,
+          networkMode: this.networkMode,
+        })
+      );
+    }
+
+    // 11. Vercel AI Gateway
+    const vercelKey = (config as any).vercelApiKey || process.env.VERCEL_AI_GATEWAY_API_KEY;
+    if (vercelKey) {
+      this.register(
+        new VercelGatewayAdapter({
+          apiKey: vercelKey,
+          usageRecorder: this.usageRecorder,
+          costCalculator: this.costCalculator,
+          networkMode: this.networkMode,
+        })
+      );
+    }
+
+    // 12. Keyless Offline Demo
+    this.register(
+      new DemoModelAdapter({
+        usageRecorder: this.usageRecorder,
+        costCalculator: this.costCalculator,
+        networkMode: this.networkMode,
+      }),
+      'fake'
+    );
+
+    // 13. Mock
     this.register(
       new MockModelProvider({
         usageRecorder: this.usageRecorder,
@@ -118,18 +207,23 @@ export class ModelProviderRegistry {
   }
 
   get(name?: string): ModelProvider {
-    const targetName = (name || this.defaultProviderName).toLowerCase();
-    const provider = this.providers.get(targetName);
+    const raw = name || this.defaultProviderName;
+    const { vendor, model } = parseModelSpec(raw);
+    const provider = this.providers.get(vendor);
 
     if (!provider) {
       const available = Array.from(this.providers.keys()).join(', ');
-      throw new Error(`Provider '${targetName}' not found or unconfigured. Configured providers: [${available}]`);
+      throw new Error(`Provider '${vendor}' not found or unconfigured. Configured providers: [${available}]`);
     }
 
     if (this.networkMode === 'local-only' && !provider.isLocal) {
       throw new Error(
         `Local-only mode is active (network.mode = "local-only"). Cloud provider '${provider.name}' is blocked.`
       );
+    }
+
+    if (model && 'defaultModel' in provider) {
+      (provider as any).defaultModel = model;
     }
 
     return provider;
