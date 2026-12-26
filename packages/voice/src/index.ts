@@ -1,5 +1,5 @@
 /**
- * MAAYA Voice Engine Subsystem (Phase 10)
+ * MAAYA Voice Engine Subsystem (Phase 10 + Freefall Full Parity)
  */
 
 export * from './types.js';
@@ -25,5 +25,9 @@ export * from './recorder.js';
 export * from './kokoro.js';
 export * from './faster-whisper.js';
 export * from './local.js';
-
-
+export * from './state-machine.js';
+export * from './push-to-talk.js';
+export * from './languages.js';
+export * from './early-utterance.js';
+export * from './whisper-local.js';
+export * from './echo-guard.js';
